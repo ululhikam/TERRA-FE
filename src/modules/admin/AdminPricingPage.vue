@@ -3,14 +3,14 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
-import { formatCurrency, formatDateTime, safeHttpUrl } from '@/utils/formatters'
-import { CheckCircle2, XCircle, Sliders, Tag, Layers, Receipt, Percent, Plus, Pencil, Trash2, X } from 'lucide-vue-next'
+import { formatCurrency, formatDateTime, safeHttpUrl, sanitizeCsvCell } from '@/utils/formatters'
+import { CheckCircle2, XCircle, Sliders, Tag, Layers, Receipt, Percent, Plus, Pencil, Trash2, X, Search, Download, BarChart3 } from 'lucide-vue-next'
 
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
 const confirmStore = useConfirmStore()
 
-const activeTab = ref('transactions') // 'transactions' | 'plans' | 'promos' | 'audit'
+const activeTab = ref('transactions') // 'transactions' | 'platform_fees' | 'plans' | 'promos' | 'audit'
 const overview = ref({
   plans: [],
   bundles: [],
@@ -19,6 +19,8 @@ const overview = ref({
   subscriptions: [],
   audit_logs: [],
   platform_fee_config: { ticketing_admin_fee_percent: 5 },
+  platform_fee_by_event: [],
+  platform_fee_transactions: [],
   stats: {
     total_paid_revenue_idr: 0,
     paid_transactions_count: 0,
@@ -27,6 +29,8 @@ const overview = ref({
     paid_ticket_orders_count: 0
   }
 })
+const feeEventFilter = ref('all')
+const feeSearchQuery = ref('')
 const loading = ref(true)
 const savingPlan = ref('')
 const feePercentInput = ref(5)
@@ -37,6 +41,89 @@ const simulatedFeeAmount = computed(() => {
   const pct = Math.min(50, Math.max(0, Number(feePercentInput.value || 0)))
   return Math.round((100000 * pct) / 100)
 })
+
+const filteredFeeByEvent = computed(() => {
+  const q = feeSearchQuery.value.trim().toLowerCase()
+  return (overview.value.platform_fee_by_event || []).filter((item) => {
+    if (feeEventFilter.value !== 'all' && item.event_id !== feeEventFilter.value) return false
+    if (!q) return true
+    return [item.event_title, item.organization_name, item.event_id]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q))
+  })
+})
+
+const filteredFeeTransactions = computed(() => {
+  const q = feeSearchQuery.value.trim().toLowerCase()
+  return (overview.value.platform_fee_transactions || []).filter((tx) => {
+    if (feeEventFilter.value !== 'all' && tx.event_id !== feeEventFilter.value) return false
+    if (!q) return true
+    return [
+      tx.order_number,
+      tx.user_name,
+      tx.user_email,
+      tx.user_phone,
+      tx.event_title,
+      tx.organization_name,
+      tx.ticket_name
+    ]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q))
+  })
+})
+
+function exportPlatformFeeCsv() {
+  const list = filteredFeeTransactions.value
+  if (!list.length) {
+    toast.info('Tidak ada transaksi biaya admin yang sesuai filter.')
+    return
+  }
+  const rows = [
+    [
+      'No Order',
+      'Waktu Transaksi',
+      'Event',
+      'Organisasi',
+      'Nama Pembeli',
+      'Email Pembeli',
+      'No HP',
+      'Jenis Tiket',
+      'Qty',
+      'Subtotal Tiket (IDR)',
+      'Biaya Admin (%)',
+      'Biaya Admin (IDR)',
+      'Total Dibayar (IDR)',
+      'Metode',
+      'Status'
+    ],
+    ...list.map((tx) => [
+      tx.order_number,
+      tx.paid_at || tx.created_at,
+      tx.event_title,
+      tx.organization_name,
+      tx.user_name,
+      tx.user_email,
+      tx.user_phone,
+      tx.ticket_name,
+      tx.quantity,
+      tx.subtotal,
+      tx.platform_fee_percent,
+      tx.platform_fee,
+      tx.total,
+      tx.payment_method,
+      tx.payment_status
+    ])
+  ]
+  const csv = rows.map((row) => row.map(sanitizeCsvCell).join(',')).join('\n')
+  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `terra-biaya-admin-${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+  toast.success(`${list.length} transaksi biaya admin diekspor ke CSV.`)
+}
 
 const newPromo = reactive({
   id: '',
@@ -522,11 +609,17 @@ async function handleDeleteBundle(bnd) {
         <span class="text-[10px] font-bold uppercase tracking-wider text-black">PENDAPATAN LANGGANAN PAID</span>
         <p class="text-2xl font-black text-black">{{ formatCurrency(overview.stats.total_paid_revenue_idr) }}</p>
       </div>
-      <div class="rounded-2xl border-2 border-black bg-[#fafaf9] p-5 space-y-1 shadow-[3px_3px_0_#000]">
+      <button
+        type="button"
+        @click="activeTab = 'platform_fees'"
+        class="text-left rounded-2xl border-2 border-black bg-[#fafaf9] p-5 space-y-1 shadow-[3px_3px_0_#000] hover:-translate-y-0.5 transition-transform cursor-pointer"
+      >
         <span class="text-[10px] font-bold uppercase tracking-wider text-black">BIAYA ADMIN TIKET TERKUMPUL</span>
         <p class="text-2xl font-black text-black">{{ formatCurrency(overview.stats.total_platform_fee_idr || 0) }}</p>
-        <p class="text-[11px] text-slate-600">{{ overview.stats.paid_ticket_orders_count || 0 }} order tiket berbayar</p>
-      </div>
+        <p class="text-[11px] text-slate-600">
+          {{ overview.stats.paid_ticket_orders_count || 0 }} order berbayar • <span class="font-bold underline">Lihat Rincian &rarr;</span>
+        </p>
+      </button>
       <div class="rounded-2xl border border-black bg-white p-5 space-y-1">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">MENUNGGU VERIFIKASI</span>
         <p class="text-2xl font-black text-black">{{ overview.stats.waiting_verification_count }} transaksi</p>
@@ -614,6 +707,14 @@ async function handleDeleteBundle(bnd) {
         :class="activeTab === 'transactions' ? 'bg-black text-white' : 'bg-white text-black'"
       >
         <Receipt class="h-3.5 w-3.5" /> Transaksi &amp; Verifikasi ({{ overview.transactions.length }})
+      </button>
+      <button
+        type="button"
+        @click="activeTab = 'platform_fees'"
+        class="rounded-full border border-black px-5 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+        :class="activeTab === 'platform_fees' ? 'bg-black text-white' : 'bg-[#72a5e4]/25 text-black'"
+      >
+        <BarChart3 class="h-3.5 w-3.5" /> Rincian Biaya Admin ({{ (overview.platform_fee_transactions || []).length }})
       </button>
       <button
         type="button"
@@ -988,6 +1089,167 @@ async function handleDeleteBundle(bnd) {
               </button>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 1B: RINCIAN PENDAPATAN BIAYA ADMIN (PER EVENT & PER USER) -->
+    <div v-else-if="activeTab === 'platform_fees'" class="space-y-6">
+      <!-- Filter & Export Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black bg-white p-4">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="relative">
+            <Search class="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              v-model="feeSearchQuery"
+              type="text"
+              placeholder="Cari nama/email pembeli, no. order, atau event..."
+              class="rounded-full border border-black bg-[#fafaf9] pl-8 pr-4 py-1.5 text-xs w-72"
+            />
+          </div>
+          <select
+            v-model="feeEventFilter"
+            class="rounded-full border border-black bg-[#fafaf9] px-3.5 py-1.5 text-xs font-semibold max-w-xs"
+          >
+            <option value="all">Semua Event ({{ (overview.platform_fee_by_event || []).length }})</option>
+            <option v-for="ev in overview.platform_fee_by_event || []" :key="ev.event_id" :value="ev.event_id">
+              {{ ev.event_title }}
+            </option>
+          </select>
+          <button
+            v-if="feeEventFilter !== 'all' || feeSearchQuery"
+            type="button"
+            @click="feeEventFilter = 'all'; feeSearchQuery = ''"
+            class="rounded-full border border-black bg-white px-3 py-1.5 text-[11px] font-bold hover:bg-slate-100 cursor-pointer"
+          >
+            Reset Filter
+          </button>
+        </div>
+        <button
+          type="button"
+          @click="exportPlatformFeeCsv"
+          class="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#72a5e4] px-4 py-1.5 text-xs font-bold text-black hover:bg-[#5c93d9] cursor-pointer"
+        >
+          <Download class="h-3.5 w-3.5" /> Export Rincian CSV
+        </button>
+      </div>
+
+      <!-- Section A: Rincian Pendapatan Biaya Admin per Event -->
+      <div class="rounded-2xl border border-black bg-white overflow-hidden">
+        <div class="border-b border-black/15 px-5 py-3.5 bg-[#fafaf9] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-black text-black">Pendapatan Biaya Admin per Event</h3>
+            <p class="text-[11px] text-slate-500">Rekap total kontribusi biaya admin tiketing dari masing-masing event dan organizer.</p>
+          </div>
+          <span class="rounded-full border border-black bg-white px-3 py-0.5 text-[11px] font-bold">
+            {{ filteredFeeByEvent.length }} Event
+          </span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-left text-xs">
+            <thead class="bg-[#72a5e4]/25 border-b border-black text-[10px] font-bold uppercase text-black">
+              <tr>
+                <th class="px-5 py-3">EVENT &amp; ORGANIZER</th>
+                <th class="px-5 py-3">ORDER PAID</th>
+                <th class="px-5 py-3">TIKET TERJUAL</th>
+                <th class="px-5 py-3">NETT ORGANIZER (SUBTOTAL)</th>
+                <th class="px-5 py-3">BIAYA ADMIN TERRA</th>
+                <th class="px-5 py-3">TOTAL GROSS</th>
+                <th class="px-5 py-3 text-right">TRACK</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-black/10">
+              <tr v-for="ev in filteredFeeByEvent" :key="ev.event_id" class="hover:bg-[#fafaf9]">
+                <td class="px-5 py-3.5">
+                  <div class="font-bold text-black">{{ ev.event_title }}</div>
+                  <div class="text-[11px] text-slate-500">{{ ev.organization_name }}</div>
+                </td>
+                <td class="px-5 py-3.5 font-mono font-bold text-black">{{ ev.paid_orders_count }} order</td>
+                <td class="px-5 py-3.5 font-mono text-slate-700">{{ ev.total_tickets_qty }} tiket</td>
+                <td class="px-5 py-3.5 font-mono text-slate-700">{{ formatCurrency(ev.total_subtotal_idr) }}</td>
+                <td class="px-5 py-3.5">
+                  <span class="inline-flex items-center gap-1 rounded-full border border-black bg-[#72a5e4] px-2.5 py-0.5 font-mono font-black text-black">
+                    {{ formatCurrency(ev.total_platform_fee_idr) }}
+                  </span>
+                  <span class="ml-1.5 text-[10px] text-slate-500">({{ ev.avg_fee_percent }}%)</span>
+                </td>
+                <td class="px-5 py-3.5 font-mono font-bold text-black">{{ formatCurrency(ev.total_gross_idr) }}</td>
+                <td class="px-5 py-3.5 text-right">
+                  <button
+                    type="button"
+                    @click="feeEventFilter = feeEventFilter === ev.event_id ? 'all' : ev.event_id"
+                    class="rounded-full border border-black px-3 py-1 text-[11px] font-bold cursor-pointer"
+                    :class="feeEventFilter === ev.event_id ? 'bg-black text-white' : 'bg-white text-black hover:bg-[#72a5e4]'"
+                  >
+                    {{ feeEventFilter === ev.event_id ? 'Tampilkan Semua' : 'Lihat User' }}
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="!filteredFeeByEvent.length">
+                <td colspan="7" class="px-5 py-8 text-center text-slate-500">Belum ada pendapatan biaya admin tiket pada filter ini.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section B: Rincian User yang Melakukan Transaksi -->
+      <div class="rounded-2xl border border-black bg-white overflow-hidden">
+        <div class="border-b border-black/15 px-5 py-3.5 bg-[#fafaf9] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-black text-black">Rincian User &amp; Transaksi Pembeli Tiket</h3>
+            <p class="text-[11px] text-slate-500">Daftar detail pengguna yang membayar tiket beserta potongan biaya admin per order.</p>
+          </div>
+          <span class="rounded-full border border-black bg-[#72a5e4] px-3 py-0.5 text-[11px] font-bold text-black">
+            {{ filteredFeeTransactions.length }} Transaksi
+          </span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-left text-xs">
+            <thead class="bg-[#72a5e4]/25 border-b border-black text-[10px] font-bold uppercase text-black">
+              <tr>
+                <th class="px-5 py-3">NO. ORDER &amp; WAKTU</th>
+                <th class="px-5 py-3">USER / PEMBELI</th>
+                <th class="px-5 py-3">EVENT &amp; TIKET</th>
+                <th class="px-5 py-3">SUBTOTAL TIKET</th>
+                <th class="px-5 py-3">BIAYA ADMIN</th>
+                <th class="px-5 py-3">TOTAL DIBAYAR</th>
+                <th class="px-5 py-3">STATUS</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-black/10">
+              <tr v-for="tx in filteredFeeTransactions" :key="tx.id" class="hover:bg-[#fafaf9]">
+                <td class="px-5 py-3.5">
+                  <div class="font-mono font-bold text-black">{{ tx.order_number }}</div>
+                  <div class="text-[10px] text-slate-500">{{ formatDateTime(tx.paid_at || tx.created_at) }}</div>
+                </td>
+                <td class="px-5 py-3.5">
+                  <div class="font-bold text-black">{{ tx.user_name }}</div>
+                  <div class="text-[11px] text-slate-600">{{ tx.user_email }}</div>
+                  <div v-if="tx.user_phone && tx.user_phone !== '-'" class="text-[10px] font-mono text-slate-400">{{ tx.user_phone }}</div>
+                </td>
+                <td class="px-5 py-3.5">
+                  <div class="font-bold text-black">{{ tx.event_title }}</div>
+                  <div class="text-[11px] text-slate-500">{{ tx.ticket_name }} • {{ tx.quantity }}x</div>
+                </td>
+                <td class="px-5 py-3.5 font-mono text-slate-700">{{ formatCurrency(tx.subtotal) }}</td>
+                <td class="px-5 py-3.5">
+                  <div class="font-mono font-black text-black">{{ formatCurrency(tx.platform_fee) }}</div>
+                  <div class="text-[10px] text-slate-500">Tarif {{ tx.platform_fee_percent }}%</div>
+                </td>
+                <td class="px-5 py-3.5 font-mono font-bold text-black">{{ formatCurrency(tx.total) }}</td>
+                <td class="px-5 py-3.5">
+                  <span class="rounded-full border border-black bg-[#72a5e4] px-2.5 py-0.5 text-[10px] font-bold text-black">
+                    {{ tx.payment_status }}
+                  </span>
+                  <div class="text-[10px] text-slate-400 mt-0.5">{{ tx.payment_provider || tx.payment_method }}</div>
+                </td>
+              </tr>
+              <tr v-if="!filteredFeeTransactions.length">
+                <td colspan="7" class="px-5 py-8 text-center text-slate-500">Tidak ada transaksi user yang cocok dengan filter.</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
