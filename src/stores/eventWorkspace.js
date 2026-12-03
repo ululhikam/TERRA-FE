@@ -671,7 +671,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     participants.value = participants.value.filter((p) => p.id !== participantId)
   }
 
-  async function placeOrder({ eventId, ticketTypeId, quantity, attendee }) {
+  async function placeOrder({ eventId, ticketTypeId, quantity, attendee, attendees = null }) {
     const res = await api.post('/orders', {
       event_id: eventId,
       ticket_type_id: ticketTypeId,
@@ -681,7 +681,8 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
         email: attendee.email,
         phone: attendee.phone,
         ...(attendee.registration_data ? { registration_data: attendee.registration_data } : {})
-      }
+      },
+      ...(Array.isArray(attendees) && attendees.length ? { attendees } : {})
     })
 
     const data = res?.data

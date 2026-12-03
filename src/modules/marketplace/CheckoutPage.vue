@@ -242,26 +242,59 @@ watch(
   { immediate: true }
 )
 
-const fullName = ref(authStore.user?.full_name || '')
-const email = ref(authStore.user?.email || '')
-const phone = ref(authStore.user?.phone || '')
-const institution = ref('')
-const memberId = ref('')
+function createBlankAttendee(prefillUser = null) {
+  return {
+    full_name: prefillUser?.full_name || '',
+    email: prefillUser?.email || '',
+    phone: prefillUser?.phone || '',
+    institution: '',
+    member_id: ''
+  }
+}
+
+const ticketAttendees = ref([createBlankAttendee(authStore.user)])
 const launchingSnap = ref(false)
 const syncingPayment = ref(false)
 const cancellingOrder = ref(false)
 const errorMsg = ref('')
 
 watch(
-  () => authStore.user,
-  (u) => {
-    if (!u) return
-    if (!fullName.value) fullName.value = u.full_name || ''
-    if (!email.value) email.value = u.email || ''
-    if (!phone.value) phone.value = u.phone || ''
+  quantity,
+  (qty) => {
+    const targetLen = Math.max(1, Math.min(20, Number(qty) || 1))
+    while (ticketAttendees.value.length < targetLen) {
+      ticketAttendees.value.push(createBlankAttendee(ticketAttendees.value.length === 0 ? authStore.user : null))
+    }
+    if (ticketAttendees.value.length > targetLen) {
+      ticketAttendees.value = ticketAttendees.value.slice(0, targetLen)
+    }
   },
   { immediate: true }
 )
+
+watch(
+  () => authStore.user,
+  (u) => {
+    if (!u || !ticketAttendees.value.length) return
+    const first = ticketAttendees.value[0]
+    if (!first.full_name) first.full_name = u.full_name || ''
+    if (!first.email) first.email = u.email || ''
+    if (!first.phone) first.phone = u.phone || ''
+  },
+  { immediate: true }
+)
+
+function copyFirstAttendeeTo(index) {
+  const first = ticketAttendees.value[0]
+  if (!first || index <= 0 || !ticketAttendees.value[index]) return
+  ticketAttendees.value[index] = {
+    full_name: first.full_name,
+    email: first.email,
+    phone: first.phone,
+    institution: first.institution,
+    member_id: first.member_id
+  }
+}
 
 const schema = z.object({
   full_name: z.string().min(2, 'Nama peserta minimal 2 karakter'),
@@ -332,30 +365,39 @@ async function confirmOrder() {
     return
   }
 
-  const parsed = schema.safeParse({
-    full_name: fullName.value.trim(),
-    email: email.value.trim(),
-    phone: phone.value.trim()
-  })
-  if (!parsed.success) {
-    errorMsg.value = parsed.error.issues[0].message
-    return
+  const cleanedAttendees = []
+  for (let i = 0; i < ticketAttendees.value.length; i++) {
+    const entry = ticketAttendees.value[i]
+    const parsed = schema.safeParse({
+      full_name: String(entry.full_name || '').trim(),
+      email: String(entry.email || '').trim(),
+      phone: String(entry.phone || '').trim()
+    })
+    if (!parsed.success) {
+      errorMsg.value = `Tiket #${i + 1}: ${parsed.error.issues[0].message}`
+      return
+    }
+    const registration_data = {}
+    if (String(entry.institution || '').trim()) {
+      registration_data.institution = String(entry.institution).trim()
+    }
+    if (String(entry.member_id || '').trim()) {
+      registration_data.member_id = String(entry.member_id).trim()
+    }
+    cleanedAttendees.push({
+      ...parsed.data,
+      ...(Object.keys(registration_data).length ? { registration_data } : {})
+    })
   }
 
   submitting.value = true
   try {
-    const registration_data = {}
-    if (institution.value.trim()) registration_data.institution = institution.value.trim()
-    if (memberId.value.trim()) registration_data.member_id = memberId.value.trim()
-
     const res = await store.placeOrder({
       eventId: event.value.id,
       ticketTypeId: ticketType.value.id,
       quantity: quantity.value,
-      attendee: {
-        ...parsed.data,
-        ...(Object.keys(registration_data).length ? { registration_data } : {})
-      }
+      attendee: cleanedAttendees[0],
+      attendees: cleanedAttendees
     })
     completedOrder.value = res
     latePaymentNoticeOrderId.value = ''
@@ -973,55 +1015,83 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <div class="space-y-1.5">
-              <label class="font-bold text-black block">Nama Lengkap</label>
-              <input
-                v-model="fullName"
-                type="text"
-                required
-                class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
-              />
-            </div>
+            <div class="space-y-4">
+              <div
+                v-for="(att, idx) in ticketAttendees"
+                :key="`att-${idx}`"
+                class="rounded-xl border border-black bg-white p-4 space-y-3"
+              >
+                <div class="flex items-center justify-between gap-2 pb-2 border-b border-black/10">
+                  <span class="text-xs font-black uppercase tracking-wider text-black">
+                    Data Peserta Tiket #{{ idx + 1 }}
+                    <span v-if="idx === 0" class="font-semibold normal-case text-slate-500">(Pemesan Utama)</span>
+                  </span>
+                  <button
+                    v-if="idx > 0"
+                    type="button"
+                    @click="copyFirstAttendeeTo(idx)"
+                    class="rounded-full border border-black bg-[#fafaf9] px-2.5 py-0.5 text-[10px] font-bold text-black hover:bg-[#72a5e4] transition-colors cursor-pointer"
+                  >
+                    Samakan dengan Tiket #1
+                  </button>
+                </div>
 
-            <div class="space-y-1.5">
-              <label class="font-bold text-black block">Email (Pengiriman QR &amp; PDF E-Ticket)</label>
-              <input
-                v-model="email"
-                type="email"
-                required
-                class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
-              />
-            </div>
+                <div class="space-y-1.5">
+                  <label class="font-bold text-black block">Nama Lengkap</label>
+                  <input
+                    v-model="att.full_name"
+                    type="text"
+                    required
+                    placeholder="Nama pemegang tiket"
+                    class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
+                  />
+                </div>
 
-            <div class="space-y-1.5">
-              <label class="font-bold text-black block">Nomor WhatsApp / Telepon</label>
-              <input
-                v-model="phone"
-                type="text"
-                required
-                placeholder="0812xxxxxxxx"
-                class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
-              />
-            </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="space-y-1.5">
+                    <label class="font-bold text-black block">
+                      Email {{ idx === 0 ? '(Pengiriman QR & PDF E-Ticket)' : '' }}
+                    </label>
+                    <input
+                      v-model="att.email"
+                      type="email"
+                      required
+                      placeholder="peserta@email.com"
+                      class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
+                    />
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="font-bold text-black block">Nomor WhatsApp / Telepon</label>
+                    <input
+                      v-model="att.phone"
+                      type="text"
+                      required
+                      placeholder="0812xxxxxxxx"
+                      class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
+                    />
+                  </div>
+                </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="space-y-1.5">
-                <label class="font-bold text-black block">Instansi / Fakultas (Opsional)</label>
-                <input
-                  v-model="institution"
-                  type="text"
-                  placeholder="Contoh: Fakultas Teknik / Umum"
-                  class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
-                />
-              </div>
-              <div class="space-y-1.5">
-                <label class="font-bold text-black block">NIM / ID Anggota (Opsional)</label>
-                <input
-                  v-model="memberId"
-                  type="text"
-                  placeholder="Contoh: 2023004001"
-                  class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
-                />
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="space-y-1.5">
+                    <label class="font-bold text-black block">Instansi / Fakultas (Opsional)</label>
+                    <input
+                      v-model="att.institution"
+                      type="text"
+                      placeholder="Contoh: Fakultas Teknik / Umum"
+                      class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
+                    />
+                  </div>
+                  <div class="space-y-1.5">
+                    <label class="font-bold text-black block">NIM / ID Anggota (Opsional)</label>
+                    <input
+                      v-model="att.member_id"
+                      type="text"
+                      placeholder="Contoh: 2023004001"
+                      class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
