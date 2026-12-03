@@ -38,6 +38,9 @@ api.interceptors.response.use(
       try {
         localStorage.removeItem('terra_access_token')
         localStorage.removeItem('terra_user')
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('terra:auth-expired'))
+        }
       } catch {
         // ignore storage errors
       }

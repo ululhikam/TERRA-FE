@@ -19,6 +19,14 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref(initialUser)
   const accessToken = ref(initialToken)
 
+  if (typeof window !== 'undefined' && !window.__terraAuthExpiredListenerBound) {
+    window.__terraAuthExpiredListenerBound = true
+    window.addEventListener('terra:auth-expired', () => {
+      user.value = null
+      accessToken.value = ''
+    })
+  }
+
   const isAuthenticated = computed(() => Boolean(user.value && accessToken.value))
   const isAdmin = computed(() => isAuthenticated.value && user.value?.role === 'admin')
   const isOrganizer = computed(() => isAuthenticated.value && user.value?.role === 'organizer')
