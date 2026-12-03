@@ -2,11 +2,13 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
+import { useConfirmStore } from '@/stores/confirm'
 import { formatCurrency, formatDateTime, safeHttpUrl } from '@/utils/formatters'
-import { CheckCircle2, XCircle, Sliders, Tag, Layers, Receipt, Percent } from 'lucide-vue-next'
+import { CheckCircle2, XCircle, Sliders, Tag, Layers, Receipt, Percent, Plus, Pencil, Trash2, X } from 'lucide-vue-next'
 
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
+const confirmStore = useConfirmStore()
 
 const activeTab = ref('transactions') // 'transactions' | 'plans' | 'promos' | 'audit'
 const overview = ref({
@@ -37,22 +39,54 @@ const simulatedFeeAmount = computed(() => {
 })
 
 const newPromo = reactive({
+  id: '',
   code: '',
   name: '',
   promo_type: 'promo',
   discount_type: 'percent',
   discount_value: 20,
   requires_verification: false,
-  max_redemptions: ''
+  max_redemptions: '',
+  is_active: true
 })
 
 const newBundle = reactive({
+  id: '',
   code: '',
   name: '',
   plan_code: 'pro',
   event_quota: 3,
   bundle_price_idr: 299000,
-  description: ''
+  description: '',
+  is_active: true
+})
+
+const showInvoiceModal = ref(false)
+const savingInvoice = ref(false)
+const invoiceForm = reactive({
+  organization_id: '',
+  plan_code: 'monthly_50k',
+  plan_name: 'TERRA Studio Subscribe',
+  final_amount_idr: 50000,
+  status: 'Paid',
+  admin_notes: ''
+})
+
+const showPlanModal = ref(false)
+const savingNewPlan = ref(false)
+const planForm = reactive({
+  code: '',
+  name: '',
+  tagline: '',
+  description: '',
+  price_idr: 50000,
+  max_active_events: 10,
+  max_participants: 1000,
+  max_team_members: 10,
+  max_storage_mb: 500,
+  trial_days: 0,
+  community_discount_pct: 0,
+  is_active: true
 })
 
 async function loadOverview() {
@@ -78,6 +112,13 @@ async function savePlatformFee() {
     toast.error('Persentase biaya admin platform harus berada di antara 0% sampai 50%.')
     return
   }
+  const ok = await confirmStore.open({
+    title: 'Ubah Biaya Admin Platform?',
+    message: `Biaya admin tiketing untuk checkout baru akan diatur menjadi ${pct}%. Pesanan lama tidak berubah.`,
+    confirmText: 'Ya, Simpan Fee',
+    cancelText: 'Batal'
+  })
+  if (!ok) return
   savingFee.value = true
   try {
     const updated = await store.adminUpdatePlatformFee(pct)
@@ -93,10 +134,33 @@ async function savePlatformFee() {
 onMounted(loadOverview)
 
 async function verifyTx(tx, status) {
+  let adminNotes = 'Pembayaran valid & paket diaktifkan Admin.'
+  if (status === 'Paid') {
+    const ok = await confirmStore.open({
+      title: 'Verifikasi Pembayaran Valid?',
+      message: `Tandai invoice ${tx.invoice_number} sebagai Paid dan aktifkan entitlement organisasi terkait?`,
+      confirmText: 'Ya, Valid (Paid)',
+      cancelText: 'Batal'
+    })
+    if (!ok) return
+  } else if (status === 'Rejected') {
+    const reason = await confirmStore.prompt({
+      title: 'Tolak Bukti Pembayaran?',
+      message: `Masukkan alasan penolakan untuk invoice ${tx.invoice_number}.`,
+      inputLabel: 'Alasan Penolakan',
+      inputPlaceholder: 'Contoh: Nominal transfer tidak sesuai atau bukti transaksi tidak terbaca.',
+      inputRequired: true,
+      tone: 'danger',
+      confirmText: 'Tolak Transaksi',
+      cancelText: 'Batal'
+    })
+    if (reason === null) return
+    adminNotes = reason
+  }
   try {
     await store.adminVerifyBillingTransaction(tx.id, {
       status,
-      admin_notes: status === 'Paid' ? 'Pembayaran valid & paket diaktifkan Admin.' : 'Pembayaran ditolak Admin.'
+      admin_notes: adminNotes
     })
     toast.success(`Invoice ${tx.invoice_number} diperbarui ke ${status}.`)
     await loadOverview()
@@ -105,7 +169,82 @@ async function verifyTx(tx, status) {
   }
 }
 
+function openCreateInvoice() {
+  invoiceForm.organization_id = store.organizations?.[0]?.id || ''
+  const defaultPlan = overview.value.plans?.[0]
+  invoiceForm.plan_code = defaultPlan?.code || 'monthly_50k'
+  invoiceForm.plan_name = defaultPlan?.name || 'TERRA Studio Subscribe'
+  invoiceForm.final_amount_idr = Number(defaultPlan?.price_idr ?? 50000)
+  invoiceForm.status = 'Paid'
+  invoiceForm.admin_notes = 'Dicatat manual oleh Superadmin'
+  showInvoiceModal.value = true
+}
+
+function onInvoicePlanChange() {
+  const matched = (overview.value.plans || []).find((p) => p.code === invoiceForm.plan_code)
+  if (matched) {
+    invoiceForm.plan_name = matched.name
+    invoiceForm.final_amount_idr = Number(matched.price_idr || 0)
+  }
+}
+
+async function handleCreateInvoice() {
+  if (!invoiceForm.organization_id) {
+    toast.error('Organisasi wajib dipilih.')
+    return
+  }
+  if (Number(invoiceForm.final_amount_idr) < 0 || !Number.isFinite(Number(invoiceForm.final_amount_idr))) {
+    toast.error('Nominal transaksi tidak boleh negatif.')
+    return
+  }
+  savingInvoice.value = true
+  try {
+    const org = (store.organizations || []).find((o) => o.id === invoiceForm.organization_id)
+    await store.adminCreateBillingTransaction({
+      organization_id: invoiceForm.organization_id,
+      organizer_id: org?.created_by || undefined,
+      plan_code: invoiceForm.plan_code.trim() || 'monthly_50k',
+      plan_name: invoiceForm.plan_name.trim() || 'TERRA Studio Subscribe',
+      final_amount_idr: Number(invoiceForm.final_amount_idr),
+      status: invoiceForm.status,
+      admin_notes: invoiceForm.admin_notes.trim() || undefined
+    })
+    toast.success('Transaksi billing manual berhasil dibuat.')
+    showInvoiceModal.value = false
+    await loadOverview()
+  } catch (err) {
+    toast.error(err?.message || 'Gagal membuat transaksi billing.')
+  } finally {
+    savingInvoice.value = false
+  }
+}
+
+async function handleDeleteTx(tx) {
+  const ok = await confirmStore.open({
+    title: 'Hapus Transaksi Billing?',
+    message: `Invoice ${tx.invoice_number} akan dihapus permanen dari riwayat billing admin.`,
+    confirmText: 'Hapus Transaksi',
+    cancelText: 'Batal',
+    tone: 'danger'
+  })
+  if (!ok) return
+  try {
+    await store.adminDeleteBillingTransaction(tx.id)
+    toast.success(`Invoice ${tx.invoice_number} berhasil dihapus.`)
+    await loadOverview()
+  } catch (err) {
+    toast.error(err?.message || 'Gagal menghapus transaksi.')
+  }
+}
+
 async function savePlanConfig(plan) {
+  const ok = await confirmStore.open({
+    title: 'Simpan Konfigurasi Paket?',
+    message: `Perubahan harga dan kuota paket "${plan.name}" akan langsung berlaku untuk paket ini.`,
+    confirmText: 'Ya, Simpan',
+    cancelText: 'Batal'
+  })
+  if (!ok) return
   savingPlan.value = plan.code
   try {
     await store.adminUpdatePricingPlan(plan.code, {
@@ -128,31 +267,239 @@ async function savePlanConfig(plan) {
   }
 }
 
-async function handleCreatePromo() {
+function openCreatePlan() {
+  planForm.code = ''
+  planForm.name = ''
+  planForm.tagline = ''
+  planForm.description = ''
+  planForm.price_idr = 50000
+  planForm.max_active_events = 10
+  planForm.max_participants = 1000
+  planForm.max_team_members = 10
+  planForm.max_storage_mb = 500
+  planForm.trial_days = 0
+  planForm.community_discount_pct = 0
+  planForm.is_active = true
+  showPlanModal.value = true
+}
+
+async function handleCreatePlan() {
+  if (planForm.code.trim().length < 2) {
+    toast.error('Kode paket minimal 2 karakter.')
+    return
+  }
+  if (planForm.name.trim().length < 2) {
+    toast.error('Nama paket minimal 2 karakter.')
+    return
+  }
+  if (Number(planForm.price_idr) < 0) {
+    toast.error('Harga paket tidak boleh negatif.')
+    return
+  }
+  savingNewPlan.value = true
   try {
-    await store.adminSavePromo({
-      ...newPromo,
-      max_redemptions: newPromo.max_redemptions ? Number(newPromo.max_redemptions) : null
+    await store.adminCreatePricingPlan({
+      code: planForm.code.trim().toLowerCase().replace(/\s+/g, '_'),
+      name: planForm.name.trim(),
+      tagline: planForm.tagline.trim() || undefined,
+      description: planForm.description.trim() || undefined,
+      price_idr: Number(planForm.price_idr),
+      max_active_events: Number(planForm.max_active_events),
+      max_participants: Number(planForm.max_participants),
+      max_team_members: Number(planForm.max_team_members),
+      max_storage_mb: Number(planForm.max_storage_mb),
+      trial_days: Number(planForm.trial_days || 0),
+      community_discount_pct: Number(planForm.community_discount_pct || 0),
+      is_active: Boolean(planForm.is_active)
     })
-    toast.success(`Kode promo ${newPromo.code.toUpperCase()} disimpan.`)
-    newPromo.code = ''
-    newPromo.name = ''
+    toast.success(`Paket "${planForm.name.trim()}" berhasil ditambahkan.`)
+    showPlanModal.value = false
+    await loadOverview()
+  } catch (err) {
+    toast.error(err?.message || 'Gagal membuat paket baru.')
+  } finally {
+    savingNewPlan.value = false
+  }
+}
+
+async function handleDeletePlan(plan) {
+  if (plan.code === 'monthly_50k') {
+    toast.error('Paket default monthly_50k tidak dapat dihapus.')
+    return
+  }
+  const ok = await confirmStore.open({
+    title: 'Hapus Paket Langganan?',
+    message: `Paket "${plan.name}" (${plan.code}) akan dihapus permanen. Lanjutkan?`,
+    confirmText: 'Hapus Paket',
+    cancelText: 'Batal',
+    tone: 'danger'
+  })
+  if (!ok) return
+  try {
+    await store.adminDeletePricingPlan(plan.code)
+    toast.success(`Paket "${plan.name}" berhasil dihapus.`)
+    await loadOverview()
+  } catch (err) {
+    toast.error(err?.message || 'Gagal menghapus paket.')
+  }
+}
+
+function resetPromoForm() {
+  newPromo.id = ''
+  newPromo.code = ''
+  newPromo.name = ''
+  newPromo.promo_type = 'promo'
+  newPromo.discount_type = 'percent'
+  newPromo.discount_value = 20
+  newPromo.requires_verification = false
+  newPromo.max_redemptions = ''
+  newPromo.is_active = true
+}
+
+function startEditPromo(prm) {
+  newPromo.id = prm.id
+  newPromo.code = prm.code || ''
+  newPromo.name = prm.name || ''
+  newPromo.promo_type = prm.promo_type || 'promo'
+  newPromo.discount_type = prm.discount_type || 'percent'
+  newPromo.discount_value = Number(prm.discount_value || 1)
+  newPromo.requires_verification = Boolean(prm.requires_verification)
+  newPromo.max_redemptions = prm.max_redemptions ?? ''
+  newPromo.is_active = prm.is_active !== false
+}
+
+async function handleCreatePromo() {
+  if (newPromo.code.trim().length < 2) {
+    toast.error('Kode promo minimal 2 karakter.')
+    return
+  }
+  if (newPromo.name.trim().length < 2) {
+    toast.error('Nama program promo minimal 2 karakter.')
+    return
+  }
+  if (Number(newPromo.discount_value) < 1) {
+    toast.error('Nilai diskon minimal 1.')
+    return
+  }
+  try {
+    const payload = {
+      code: newPromo.code.trim().toUpperCase(),
+      name: newPromo.name.trim(),
+      promo_type: newPromo.promo_type,
+      discount_type: newPromo.discount_type,
+      discount_value: Number(newPromo.discount_value),
+      requires_verification: Boolean(newPromo.requires_verification),
+      max_redemptions: newPromo.max_redemptions ? Number(newPromo.max_redemptions) : null,
+      is_active: Boolean(newPromo.is_active)
+    }
+    if (newPromo.id) {
+      await store.adminUpdatePromo(newPromo.id, payload)
+      toast.success(`Kode promo ${payload.code} diperbarui.`)
+    } else {
+      await store.adminSavePromo(payload)
+      toast.success(`Kode promo ${payload.code} disimpan.`)
+    }
+    resetPromoForm()
     await loadOverview()
   } catch (err) {
     toast.error(err?.message || 'Gagal menyimpan kode promo.')
   }
 }
 
-async function handleCreateBundle() {
+async function handleDeletePromo(prm) {
+  const ok = await confirmStore.open({
+    title: 'Hapus Kode Promo?',
+    message: `Kode promo "${prm.code}" (${prm.name}) akan dihapus permanen.`,
+    confirmText: 'Hapus Promo',
+    cancelText: 'Batal',
+    tone: 'danger'
+  })
+  if (!ok) return
   try {
-    await store.adminSaveBundle({ ...newBundle })
-    toast.success(`Paket bundle ${newBundle.name} disimpan.`)
-    newBundle.code = ''
-    newBundle.name = ''
-    newBundle.description = ''
+    await store.adminDeletePromo(prm.id)
+    toast.success(`Kode promo ${prm.code} dihapus.`)
+    if (newPromo.id === prm.id) resetPromoForm()
+    await loadOverview()
+  } catch (err) {
+    toast.error(err?.message || 'Gagal menghapus kode promo.')
+  }
+}
+
+function resetBundleForm() {
+  newBundle.id = ''
+  newBundle.code = ''
+  newBundle.name = ''
+  newBundle.plan_code = 'pro'
+  newBundle.event_quota = 3
+  newBundle.bundle_price_idr = 299000
+  newBundle.description = ''
+  newBundle.is_active = true
+}
+
+function startEditBundle(bnd) {
+  newBundle.id = bnd.id
+  newBundle.code = bnd.code || ''
+  newBundle.name = bnd.name || ''
+  newBundle.plan_code = bnd.plan_code || 'pro'
+  newBundle.event_quota = Number(bnd.event_quota || 2)
+  newBundle.bundle_price_idr = Number(bnd.bundle_price_idr || 0)
+  newBundle.description = bnd.description || ''
+  newBundle.is_active = bnd.is_active !== false
+}
+
+async function handleCreateBundle() {
+  if (newBundle.code.trim().length < 2) {
+    toast.error('Kode bundle minimal 2 karakter.')
+    return
+  }
+  if (newBundle.name.trim().length < 2) {
+    toast.error('Nama bundle minimal 2 karakter.')
+    return
+  }
+  if (Number(newBundle.event_quota) < 2) {
+    toast.error('Kuota event bundle minimal 2.')
+    return
+  }
+  try {
+    const payload = {
+      code: newBundle.code.trim(),
+      name: newBundle.name.trim(),
+      plan_code: newBundle.plan_code,
+      event_quota: Number(newBundle.event_quota),
+      bundle_price_idr: Number(newBundle.bundle_price_idr),
+      description: newBundle.description.trim() || undefined,
+      is_active: Boolean(newBundle.is_active)
+    }
+    if (newBundle.id) {
+      await store.adminUpdateBundle(newBundle.id, payload)
+      toast.success(`Paket bundle ${payload.name} diperbarui.`)
+    } else {
+      await store.adminSaveBundle(payload)
+      toast.success(`Paket bundle ${payload.name} disimpan.`)
+    }
+    resetBundleForm()
     await loadOverview()
   } catch (err) {
     toast.error(err?.message || 'Gagal menyimpan bundle.')
+  }
+}
+
+async function handleDeleteBundle(bnd) {
+  const ok = await confirmStore.open({
+    title: 'Hapus Paket Bundle?',
+    message: `Bundle "${bnd.name}" (${bnd.code}) akan dihapus permanen.`,
+    confirmText: 'Hapus Bundle',
+    cancelText: 'Batal',
+    tone: 'danger'
+  })
+  if (!ok) return
+  try {
+    await store.adminDeleteBundle(bnd.id)
+    toast.success(`Paket bundle ${bnd.name} dihapus.`)
+    if (newBundle.id === bnd.id) resetBundleForm()
+    await loadOverview()
+  } catch (err) {
+    toast.error(err?.message || 'Gagal menghapus bundle.')
   }
 }
 </script>
@@ -296,6 +643,19 @@ async function handleCreateBundle() {
 
     <!-- TAB 1: TRANSACTIONS & VERIFICATION -->
     <div v-if="activeTab === 'transactions'" class="rounded-2xl border border-black bg-white overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-black/15 px-5 py-3.5 bg-[#fafaf9]">
+        <div>
+          <h3 class="text-sm font-black text-black">Transaksi &amp; Verifikasi Billing</h3>
+          <p class="text-[11px] text-slate-500">Verifikasi bukti transfer manual Organizer atau catat invoice billing langsung dari konsol admin.</p>
+        </div>
+        <button
+          type="button"
+          @click="openCreateInvoice"
+          class="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#72a5e4] px-4 py-1.5 text-xs font-bold text-black hover:bg-[#5c93d9] cursor-pointer"
+        >
+          <Plus class="h-3.5 w-3.5" /> Buat Invoice Manual
+        </button>
+      </div>
       <div class="overflow-x-auto">
         <table class="min-w-full text-left text-xs">
           <thead class="bg-[#72a5e4]/25 border-b border-black text-[10px] font-bold uppercase text-black">
@@ -361,6 +721,14 @@ async function handleCreateBundle() {
                   >
                     <XCircle class="h-3 w-3" /> Tolak
                   </button>
+                  <button
+                    type="button"
+                    @click="handleDeleteTx(tx)"
+                    title="Hapus Transaksi"
+                    class="rounded-full border border-black bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-50 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Trash2 class="h-3 w-3" />
+                  </button>
                 </div>
               </td>
             </tr>
@@ -373,7 +741,21 @@ async function handleCreateBundle() {
     </div>
 
     <!-- TAB 2: PLANS CONFIGURATION -->
-    <div v-else-if="activeTab === 'plans'" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <div v-else-if="activeTab === 'plans'" class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black bg-white px-5 py-3.5">
+        <div>
+          <h3 class="text-sm font-black text-black">Paket &amp; Kuota Langganan</h3>
+          <p class="text-[11px] text-slate-500">Buat paket baru, ubah kuota/harga, atau hapus paket kustom.</p>
+        </div>
+        <button
+          type="button"
+          @click="openCreatePlan"
+          class="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#72a5e4] px-4 py-1.5 text-xs font-bold text-black hover:bg-[#5c93d9] cursor-pointer"
+        >
+          <Plus class="h-3.5 w-3.5" /> Tambah Paket
+        </button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
       <div
         v-for="plan in overview.plans"
         :key="plan.code"
@@ -384,10 +766,21 @@ async function handleCreateBundle() {
             <span class="font-mono text-[10px] font-bold uppercase text-slate-400">{{ plan.code }}</span>
             <h3 class="text-lg font-black text-black">{{ plan.name }}</h3>
           </div>
-          <label class="inline-flex items-center gap-2 font-bold cursor-pointer">
-            <input v-model="plan.is_active" type="checkbox" />
-            <span>Aktif</span>
-          </label>
+          <div class="flex items-center gap-3">
+            <label class="inline-flex items-center gap-2 font-bold cursor-pointer">
+              <input v-model="plan.is_active" type="checkbox" />
+              <span>Aktif</span>
+            </label>
+            <button
+              v-if="plan.code !== 'monthly_50k'"
+              type="button"
+              @click="handleDeletePlan(plan)"
+              title="Hapus Paket"
+              class="rounded-full border border-black bg-white p-1.5 text-rose-700 hover:bg-rose-50 cursor-pointer"
+            >
+              <Trash2 class="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -434,12 +827,25 @@ async function handleCreateBundle() {
           </div>
         </div>
       </div>
+      </div>
     </div>
 
     <!-- TAB 3: PROMOS & BUNDLES -->
     <div v-else-if="activeTab === 'promos'" class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
       <div class="rounded-2xl border border-black bg-white p-5 space-y-4">
-        <h3 class="text-base font-bold text-black">Kelola Kode Promo &amp; Komunitas</h3>
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-black">
+            {{ newPromo.id ? `Edit Promo: ${newPromo.code}` : 'Kelola Kode Promo & Komunitas' }}
+          </h3>
+          <button
+            v-if="newPromo.id"
+            type="button"
+            @click="resetPromoForm"
+            class="rounded-full border border-black px-3 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            Batal Edit
+          </button>
+        </div>
         <form @submit.prevent="handleCreatePromo" class="grid grid-cols-2 gap-2.5">
           <input v-model="newPromo.code" required placeholder="KODE (mis: HIMATEK30)" class="rounded-lg border border-black p-2 uppercase" />
           <input v-model="newPromo.name" required placeholder="Nama Program Promo" class="rounded-lg border border-black p-2" />
@@ -455,26 +861,79 @@ async function handleCreateBundle() {
             </select>
             <input v-model.number="newPromo.discount_value" type="number" min="1" required class="rounded-lg border border-black p-2" />
           </div>
+          <input
+            v-model.number="newPromo.max_redemptions"
+            type="number"
+            min="1"
+            placeholder="Maks. pemakaian (opsional)"
+            class="rounded-lg border border-black p-2"
+          />
+          <div class="flex items-center gap-4 px-1">
+            <label class="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+              <input v-model="newPromo.is_active" type="checkbox" />
+              <span>Aktif</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+              <input v-model="newPromo.requires_verification" type="checkbox" />
+              <span>Verifikasi Org</span>
+            </label>
+          </div>
           <button type="submit" class="col-span-2 rounded-full bg-black py-2.5 font-bold text-white hover:bg-slate-800 cursor-pointer">
-            + Simpan Kode Promo
+            {{ newPromo.id ? 'Simpan Perubahan Promo' : '+ Simpan Kode Promo' }}
           </button>
         </form>
 
         <div class="space-y-2 pt-2">
-          <div v-for="prm in overview.promos" :key="prm.id" class="rounded-xl border border-black/20 bg-[#fafaf9] p-3 flex justify-between items-center">
+          <div v-for="prm in overview.promos" :key="prm.id" class="rounded-xl border border-black/20 bg-[#fafaf9] p-3 flex flex-wrap justify-between items-center gap-2">
             <div>
               <span class="font-mono font-bold text-black">{{ prm.code }}</span>
               <span class="ml-2 text-slate-600">{{ prm.name }}</span>
+              <span
+                class="ml-2 rounded-full border border-black px-2 py-0.5 text-[10px] font-bold"
+                :class="prm.is_active !== false ? 'bg-[#72a5e4] text-black' : 'bg-slate-200 text-slate-600'"
+              >
+                {{ prm.is_active !== false ? 'Aktif' : 'Nonaktif' }}
+              </span>
             </div>
-            <span class="font-bold text-black">
-              {{ prm.discount_type === 'percent' ? `${prm.discount_value}%` : formatCurrency(prm.discount_value) }} • Dipakai {{ prm.used_count }}x
-            </span>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-black">
+                {{ prm.discount_type === 'percent' ? `${prm.discount_value}%` : formatCurrency(prm.discount_value) }} • Dipakai {{ prm.used_count }}x
+              </span>
+              <button
+                type="button"
+                @click="startEditPromo(prm)"
+                title="Edit Promo"
+                class="rounded-full border border-black bg-white p-1.5 text-black hover:bg-[#72a5e4] cursor-pointer"
+              >
+                <Pencil class="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                @click="handleDeletePromo(prm)"
+                title="Hapus Promo"
+                class="rounded-full border border-black bg-white p-1.5 text-rose-700 hover:bg-rose-50 cursor-pointer"
+              >
+                <Trash2 class="h-3 w-3" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="rounded-2xl border border-black bg-white p-5 space-y-4">
-        <h3 class="text-base font-bold text-black">Kelola Multi-Event Bundle</h3>
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-black">
+            {{ newBundle.id ? `Edit Bundle: ${newBundle.name}` : 'Kelola Multi-Event Bundle' }}
+          </h3>
+          <button
+            v-if="newBundle.id"
+            type="button"
+            @click="resetBundleForm"
+            class="rounded-full border border-black px-3 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            Batal Edit
+          </button>
+        </div>
         <form @submit.prevent="handleCreateBundle" class="grid grid-cols-2 gap-2.5">
           <input v-model="newBundle.code" required placeholder="kode-bundle" class="rounded-lg border border-black p-2" />
           <input v-model="newBundle.name" required placeholder="Nama Bundle" class="rounded-lg border border-black p-2" />
@@ -486,18 +945,48 @@ async function handleCreateBundle() {
           <input v-model.number="newBundle.event_quota" type="number" min="2" required placeholder="Jumlah Event" class="rounded-lg border border-black p-2" />
           <input v-model.number="newBundle.bundle_price_idr" type="number" min="0" required placeholder="Harga Bundle IDR" class="rounded-lg border border-black p-2" />
           <input v-model="newBundle.description" placeholder="Deskripsi singkat" class="rounded-lg border border-black p-2" />
+          <label class="col-span-2 inline-flex items-center gap-2 font-semibold cursor-pointer px-1">
+            <input v-model="newBundle.is_active" type="checkbox" />
+            <span>Bundle Aktif</span>
+          </label>
           <button type="submit" class="col-span-2 rounded-full bg-[#72a5e4] border border-black py-2.5 font-bold text-black hover:bg-[#5c93d9] cursor-pointer">
-            + Simpan Paket Bundle
+            {{ newBundle.id ? 'Simpan Perubahan Bundle' : '+ Simpan Paket Bundle' }}
           </button>
         </form>
 
         <div class="space-y-2 pt-2">
-          <div v-for="bnd in overview.bundles" :key="bnd.id" class="rounded-xl border border-black/20 bg-[#fafaf9] p-3 flex justify-between items-center">
+          <div v-for="bnd in overview.bundles" :key="bnd.id" class="rounded-xl border border-black/20 bg-[#fafaf9] p-3 flex flex-wrap justify-between items-center gap-2">
             <div>
-              <p class="font-bold text-black">{{ bnd.name }}</p>
-              <p class="text-[11px] text-slate-500">{{ bnd.event_quota }} Event {{ bnd.plan_code.toUpperCase() }}</p>
+              <p class="font-bold text-black">
+                {{ bnd.name }}
+                <span
+                  class="ml-1.5 rounded-full border border-black px-2 py-0.5 text-[10px] font-bold"
+                  :class="bnd.is_active !== false ? 'bg-[#72a5e4] text-black' : 'bg-slate-200 text-slate-600'"
+                >
+                  {{ bnd.is_active !== false ? 'Aktif' : 'Nonaktif' }}
+                </span>
+              </p>
+              <p class="text-[11px] text-slate-500">{{ bnd.event_quota }} Event {{ String(bnd.plan_code || '').toUpperCase() }}</p>
             </div>
-            <span class="font-black text-black">{{ formatCurrency(bnd.bundle_price_idr) }}</span>
+            <div class="flex items-center gap-2">
+              <span class="font-black text-black">{{ formatCurrency(bnd.bundle_price_idr) }}</span>
+              <button
+                type="button"
+                @click="startEditBundle(bnd)"
+                title="Edit Bundle"
+                class="rounded-full border border-black bg-white p-1.5 text-black hover:bg-[#72a5e4] cursor-pointer"
+              >
+                <Pencil class="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                @click="handleDeleteBundle(bnd)"
+                title="Hapus Bundle"
+                class="rounded-full border border-black bg-white p-1.5 text-rose-700 hover:bg-rose-50 cursor-pointer"
+              >
+                <Trash2 class="h-3 w-3" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -529,5 +1018,131 @@ async function handleCreateBundle() {
         </div>
       </div>
     </div>
+
+    <!-- Modal: Buat Invoice Manual -->
+    <Teleport to="body">
+      <div
+        v-if="showInvoiceModal"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        @click.self="showInvoiceModal = false"
+      >
+        <div class="w-full max-w-md rounded-2xl border-2 border-black bg-[#fafaf9] p-6 shadow-[6px_6px_0_#000] space-y-4">
+          <div class="flex items-center justify-between border-b border-black/15 pb-3">
+            <h3 class="text-base font-black text-black">Buat Invoice Billing Manual</h3>
+            <button type="button" @click="showInvoiceModal = false" class="rounded-lg border border-black bg-white p-1">
+              <X class="h-4 w-4" />
+            </button>
+          </div>
+          <form @submit.prevent="handleCreateInvoice" class="space-y-3 text-xs">
+            <div>
+              <label class="block font-bold text-black mb-1">Organisasi *</label>
+              <select v-model="invoiceForm.organization_id" required class="w-full rounded-xl border border-black bg-white px-3 py-2 font-semibold">
+                <option value="" disabled>Pilih Organisasi</option>
+                <option v-for="org in store.organizations" :key="org.id" :value="org.id">
+                  {{ org.name }} ({{ org.email }})
+                </option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-black mb-1">Paket *</label>
+                <select v-model="invoiceForm.plan_code" @change="onInvoicePlanChange" class="w-full rounded-xl border border-black bg-white px-3 py-2 font-semibold">
+                  <option v-for="p in overview.plans" :key="p.code" :value="p.code">{{ p.name }}</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-black mb-1">Status Awal</label>
+                <select v-model="invoiceForm.status" class="w-full rounded-xl border border-black bg-white px-3 py-2 font-semibold">
+                  <option value="Paid">Paid (Langsung Aktif)</option>
+                  <option value="Waiting Verification">Waiting Verification</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Rejected">Rejected</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Nominal (IDR) *</label>
+              <input v-model.number="invoiceForm.final_amount_idr" type="number" min="0" required class="w-full rounded-xl border border-black bg-white px-3 py-2 font-mono font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Catatan Admin</label>
+              <textarea v-model="invoiceForm.admin_notes" rows="2" class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" @click="showInvoiceModal = false" class="rounded-full border border-black bg-white px-4 py-2 font-bold">Batal</button>
+              <button type="submit" :disabled="savingInvoice" class="rounded-full border-2 border-black bg-[#72a5e4] px-5 py-2 font-black text-black">
+                {{ savingInvoice ? 'Menyimpan...' : 'Buat Invoice' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Modal: Tambah Paket -->
+    <Teleport to="body">
+      <div
+        v-if="showPlanModal"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+        @click.self="showPlanModal = false"
+      >
+        <div class="w-full max-w-lg rounded-2xl border-2 border-black bg-[#fafaf9] p-6 shadow-[6px_6px_0_#000] space-y-4 max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between border-b border-black/15 pb-3">
+            <h3 class="text-base font-black text-black">Tambah Paket Langganan Baru</h3>
+            <button type="button" @click="showPlanModal = false" class="rounded-lg border border-black bg-white p-1">
+              <X class="h-4 w-4" />
+            </button>
+          </div>
+          <form @submit.prevent="handleCreatePlan" class="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block font-bold text-black mb-1">Kode Paket *</label>
+              <input v-model="planForm.code" required placeholder="enterprise_100k" class="w-full rounded-xl border border-black bg-white px-3 py-2 font-mono" />
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Nama Paket *</label>
+              <input v-model="planForm.name" required placeholder="Enterprise Studio" class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div class="col-span-2">
+              <label class="block font-bold text-black mb-1">Tagline</label>
+              <input v-model="planForm.tagline" placeholder="Untuk EO skala besar" class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Harga (IDR) *</label>
+              <input v-model.number="planForm.price_idr" type="number" min="0" required class="w-full rounded-xl border border-black bg-white px-3 py-2 font-mono font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Maks. Event Aktif</label>
+              <input v-model.number="planForm.max_active_events" type="number" min="1" class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Maks. Peserta / Event</label>
+              <input v-model.number="planForm.max_participants" type="number" min="1" class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Maks. Panitia / Tim</label>
+              <input v-model.number="planForm.max_team_members" type="number" min="1" class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Storage (MB)</label>
+              <input v-model.number="planForm.max_storage_mb" type="number" min="10" class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Diskon Komunitas (%)</label>
+              <input v-model.number="planForm.community_discount_pct" type="number" min="0" max="90" class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div class="col-span-2">
+              <label class="block font-bold text-black mb-1">Deskripsi</label>
+              <textarea v-model="planForm.description" rows="2" class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div class="col-span-2 flex justify-end gap-2 pt-2">
+              <button type="button" @click="showPlanModal = false" class="rounded-full border border-black bg-white px-4 py-2 font-bold">Batal</button>
+              <button type="submit" :disabled="savingNewPlan" class="rounded-full border-2 border-black bg-[#72a5e4] px-5 py-2 font-black text-black">
+                {{ savingNewPlan ? 'Menyimpan...' : 'Buat Paket' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>

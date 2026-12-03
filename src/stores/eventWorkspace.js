@@ -952,13 +952,60 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   }
 
   // ---------------- ADMIN MODERATION, VERIFICATION, CATEGORIES, USERS ----------------
-  async function updateModeration(eventId, action) {
+  async function updateModeration(eventId, action, notes = '') {
     const res = await api.post(`/admin/events/${eventId}/${action}`, {
-      notes: `Moderated as ${action}`
+      notes: notes || `Moderated as ${action}`
     })
     if (res?.data?.event) {
       upsertListItem(events, res.data.event)
     }
+    return res?.data
+  }
+
+  async function adminUnpublishEvent(eventId) {
+    const res = await api.post(`/admin/events/${eventId}/unpublish`)
+    if (res?.data) upsertListItem(events, res.data)
+    return res?.data || null
+  }
+
+  async function adminCreateEvent(payload) {
+    const res = await api.post('/admin/events', payload)
+    if (res?.data) {
+      events.value.unshift(res.data)
+      return res.data
+    }
+    return null
+  }
+
+  async function adminUpdateEvent(eventId, payload) {
+    const res = await api.patch(`/admin/events/${eventId}`, payload)
+    if (res?.data) upsertListItem(events, res.data)
+    return res?.data || null
+  }
+
+  async function adminDeleteEvent(eventId) {
+    await api.delete(`/admin/events/${eventId}`)
+    events.value = events.value.filter((e) => e.id !== eventId)
+  }
+
+  async function adminCreateOrganization(payload) {
+    const res = await api.post('/admin/organizations', payload)
+    if (res?.data) {
+      organizations.value.unshift(res.data)
+      return res.data
+    }
+    return null
+  }
+
+  async function adminUpdateOrganization(orgId, payload) {
+    const res = await api.patch(`/admin/organizations/${orgId}`, payload)
+    if (res?.data) upsertListItem(organizations, res.data)
+    return res?.data || null
+  }
+
+  async function adminDeleteOrganization(orgId) {
+    await api.delete(`/admin/organizations/${orgId}`)
+    organizations.value = organizations.value.filter((o) => o.id !== orgId)
   }
 
   async function reviewVerification(idOrOrgId, status, notes = '') {
@@ -981,9 +1028,44 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     return null
   }
 
+  async function updateCategory(categoryId, payload) {
+    const res = await api.patch(`/admin/categories/${categoryId}`, payload)
+    if (res?.data) {
+      upsertListItem(categories, res.data)
+      return res.data
+    }
+    return null
+  }
+
   async function deleteCategory(categoryId) {
     await api.delete(`/admin/categories/${categoryId}`)
     categories.value = categories.value.filter((c) => c.id !== categoryId)
+  }
+
+  async function adminCreateUser(payload) {
+    const res = await api.post('/admin/users', payload)
+    const data = res?.data
+    if (data?.user) {
+      adminUsers.value.unshift(data.user)
+    }
+    if (data?.organization) {
+      organizations.value.unshift(data.organization)
+    }
+    return data
+  }
+
+  async function adminUpdateUser(userId, payload) {
+    const res = await api.patch(`/admin/users/${userId}`, payload)
+    if (res?.data) {
+      upsertListItem(adminUsers, res.data)
+      return res.data
+    }
+    return null
+  }
+
+  async function adminDeleteUser(userId) {
+    await api.delete(`/admin/users/${userId}`)
+    adminUsers.value = adminUsers.value.filter((u) => u.id !== userId)
   }
 
   async function toggleUserStatus(user) {
@@ -1134,13 +1216,53 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     return res?.data || null
   }
 
+  async function adminCreatePricingPlan(payload) {
+    const res = await api.post('/admin/pricing/plans', payload)
+    return res?.data || null
+  }
+
+  async function adminDeletePricingPlan(code) {
+    const res = await api.delete(`/admin/pricing/plans/${encodeURIComponent(code)}`)
+    return res?.data || null
+  }
+
   async function adminSaveBundle(payload) {
     const res = await api.post('/admin/pricing/bundles', payload)
     return res?.data || null
   }
 
+  async function adminUpdateBundle(id, payload) {
+    const res = await api.patch(`/admin/pricing/bundles/${encodeURIComponent(id)}`, payload)
+    return res?.data || null
+  }
+
+  async function adminDeleteBundle(id) {
+    const res = await api.delete(`/admin/pricing/bundles/${encodeURIComponent(id)}`)
+    return res?.data || null
+  }
+
   async function adminSavePromo(payload) {
     const res = await api.post('/admin/pricing/promos', payload)
+    return res?.data || null
+  }
+
+  async function adminUpdatePromo(id, payload) {
+    const res = await api.patch(`/admin/pricing/promos/${encodeURIComponent(id)}`, payload)
+    return res?.data || null
+  }
+
+  async function adminDeletePromo(id) {
+    const res = await api.delete(`/admin/pricing/promos/${encodeURIComponent(id)}`)
+    return res?.data || null
+  }
+
+  async function adminCreateBillingTransaction(payload) {
+    const res = await api.post('/admin/billing/transactions', payload)
+    return res?.data || null
+  }
+
+  async function adminDeleteBillingTransaction(txId) {
+    const res = await api.delete(`/admin/billing/transactions/${encodeURIComponent(txId)}`)
     return res?.data || null
   }
 
@@ -1271,10 +1393,48 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     return adminOrders.value
   }
 
-  async function updateAdminReportStatus(reportId, status) {
-    const res = await api.patch(`/admin/reports/${reportId}`, { status })
+  async function updateAdminReportStatus(reportId, statusOrPatch) {
+    const body = typeof statusOrPatch === 'string' ? { status: statusOrPatch } : statusOrPatch
+    const res = await api.patch(`/admin/reports/${reportId}`, body)
     if (res?.data) upsertListItem(adminReports, res.data)
     return res?.data || null
+  }
+
+  async function adminCreateReport(payload) {
+    const res = await api.post('/admin/reports', payload)
+    if (res?.data) {
+      adminReports.value.unshift(res.data)
+      return res.data
+    }
+    return null
+  }
+
+  async function adminDeleteReport(reportId) {
+    await api.delete(`/admin/reports/${reportId}`)
+    adminReports.value = adminReports.value.filter((r) => r.id !== reportId)
+  }
+
+  async function adminCreateOrder(payload) {
+    const res = await api.post('/admin/orders', payload)
+    if (res?.data) {
+      adminOrders.value.unshift(res.data)
+      return res.data
+    }
+    return null
+  }
+
+  async function adminUpdateOrder(orderId, payload) {
+    const res = await api.patch(`/admin/orders/${orderId}`, payload)
+    if (res?.data) {
+      upsertListItem(adminOrders, res.data)
+      return res.data
+    }
+    return null
+  }
+
+  async function adminDeleteOrder(orderId) {
+    await api.delete(`/admin/orders/${orderId}`)
+    adminOrders.value = adminOrders.value.filter((o) => o.id !== orderId)
   }
 
   async function fetchNotifications() {
@@ -1318,6 +1478,21 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
 
   async function bulkUpdateAdminSystemLogs(payload) {
     const res = await api.post('/admin/system-logs/bulk-update', payload)
+    return res?.data || null
+  }
+
+  async function adminCreateSystemLog(payload) {
+    const res = await api.post('/admin/system-logs', payload)
+    return res?.data || null
+  }
+
+  async function adminDeleteSystemLog(id) {
+    const res = await api.delete(`/admin/system-logs/${encodeURIComponent(String(id || ''))}`)
+    return res?.data || null
+  }
+
+  async function adminPurgeResolvedSystemLogs() {
+    const res = await api.post('/admin/system-logs/purge-resolved')
     return res?.data || null
   }
 
@@ -1417,9 +1592,20 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     updateTeamMember,
     removeTeamMember,
     updateModeration,
+    adminUnpublishEvent,
+    adminCreateEvent,
+    adminUpdateEvent,
+    adminDeleteEvent,
+    adminCreateOrganization,
+    adminUpdateOrganization,
+    adminDeleteOrganization,
     reviewVerification,
     createCategory,
+    updateCategory,
     deleteCategory,
+    adminCreateUser,
+    adminUpdateUser,
+    adminDeleteUser,
     toggleUserStatus,
     createAdminOrganizer,
     updateOrganizerSubscription,
@@ -1447,10 +1633,18 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     syncBillingPaymentStatus,
     fetchAdminPricingOverview,
     adminUpdatePlatformFee,
+    adminCreatePricingPlan,
     adminUpdatePricingPlan,
+    adminDeletePricingPlan,
     adminSaveBundle,
+    adminUpdateBundle,
+    adminDeleteBundle,
     adminSavePromo,
+    adminUpdatePromo,
+    adminDeletePromo,
+    adminCreateBillingTransaction,
     adminVerifyBillingTransaction,
+    adminDeleteBillingTransaction,
     fetchEventOrders,
     verifyOrderPayment,
     submitOrderPaymentProof,
@@ -1461,7 +1655,12 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     reportPublicEvent,
     adminRequestRevision,
     fetchAdminOrders,
+    adminCreateOrder,
+    adminUpdateOrder,
+    adminDeleteOrder,
+    adminCreateReport,
     updateAdminReportStatus,
+    adminDeleteReport,
     fetchNotifications,
     markNotificationRead,
     forgotPassword,
@@ -1470,6 +1669,9 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     fetchAdminSystemLogDetail,
     updateAdminSystemLog,
     bulkUpdateAdminSystemLogs,
+    adminCreateSystemLog,
+    adminDeleteSystemLog,
+    adminPurgeResolvedSystemLogs,
     resetWorkspace
   }
 })

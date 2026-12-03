@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { MODULE_CATALOG } from '../src/constants/modules.js'
 import { formatDate, formatDateTime, formatCurrency, slugify } from '../src/utils/formatters.js'
 import { useToastStore } from '../src/stores/toast.js'
+import { useConfirmStore } from '../src/stores/confirm.js'
 import {
   SITE_URL,
   buildCanonicalUrl,
@@ -218,5 +219,57 @@ describe('SEO helpers & JSON-LD builders', () => {
     ])
     assert.equal(breadcrumb['@type'], 'BreadcrumbList')
     assert.equal(breadcrumb.itemListElement.length, 2)
+  })
+})
+
+describe('ConfirmModal store (confirm & prompt modes)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('handles confirm mode resolve true/false and tone alias', async () => {
+    const confirmStore = useConfirmStore()
+
+    const pAccept = confirmStore.open({ title: 'Hapus Item?', message: 'Yakin?', tone: 'danger' })
+    assert.equal(confirmStore.isOpen, true)
+    assert.equal(confirmStore.mode, 'confirm')
+    assert.equal(confirmStore.variant, 'danger')
+    confirmStore.confirm()
+    assert.equal(await pAccept, true)
+    assert.equal(confirmStore.isOpen, false)
+
+    const pCancel = confirmStore.open({ title: 'Lanjut?' })
+    assert.equal(confirmStore.isOpen, true)
+    confirmStore.cancel()
+    assert.equal(await pCancel, false)
+    assert.equal(confirmStore.isOpen, false)
+  })
+
+  it('validates required prompt input and resolves text or null', async () => {
+    const confirmStore = useConfirmStore()
+
+    const pPrompt = confirmStore.prompt({
+      title: 'Alasan Penolakan',
+      inputRequired: true,
+      inputValue: 'initial'
+    })
+    assert.equal(confirmStore.isOpen, true)
+    assert.equal(confirmStore.mode, 'prompt')
+    assert.equal(confirmStore.inputValue, 'initial')
+
+    confirmStore.inputValue = '   '
+    confirmStore.confirm()
+    assert.equal(confirmStore.isOpen, true)
+    assert.ok(confirmStore.inputError.length > 0)
+
+    confirmStore.inputValue = '  Alasan valid  '
+    confirmStore.confirm()
+    assert.equal(await pPrompt, 'Alasan valid')
+    assert.equal(confirmStore.isOpen, false)
+
+    const pCancel = confirmStore.prompt({ title: 'Isi catatan' })
+    confirmStore.cancel()
+    assert.equal(await pCancel, null)
+    assert.equal(confirmStore.isOpen, false)
   })
 })

@@ -57,6 +57,23 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
             </button>
           </div>
 
+          <div v-if="confirmStore.mode === 'prompt'" class="space-y-1.5">
+            <label class="block text-xs font-bold text-black">
+              {{ confirmStore.inputLabel }}
+              <span v-if="confirmStore.inputRequired" class="text-rose-600">*</span>
+            </label>
+            <textarea
+              v-model="confirmStore.inputValue"
+              @input="confirmStore.inputError = ''"
+              rows="3"
+              :placeholder="confirmStore.inputPlaceholder"
+              class="w-full rounded-xl border-2 border-black bg-white p-2.5 text-xs text-black placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#72a5e4]"
+            />
+            <p v-if="confirmStore.inputError" class="text-[11px] font-bold text-rose-600">
+              {{ confirmStore.inputError }}
+            </p>
+          </div>
+
           <div class="flex items-center justify-end gap-2.5 pt-2">
             <button
               type="button"

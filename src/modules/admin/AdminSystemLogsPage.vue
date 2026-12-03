@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
@@ -17,7 +17,9 @@ import {
   User,
   Terminal,
   Clock,
-  ShieldAlert
+  ShieldAlert,
+  Plus,
+  Trash2
 } from 'lucide-vue-next'
 
 const store = useEventWorkspaceStore()
@@ -52,6 +54,22 @@ const showStackTrace = ref(false)
 const editStatus = ref('open')
 const editAdminNotes = ref('')
 const savingTriage = ref(false)
+
+const showCreateLogModal = ref(false)
+const savingCreateLog = ref(false)
+const createLogForm = reactive({
+  severity: 'error',
+  source: 'backend',
+  http_method: 'MANUAL',
+  path: '/manual-incident',
+  status_code: 500,
+  error_code: 'MANUAL_REPORTED_INCIDENT',
+  message: '',
+  user_name: '',
+  user_email: '',
+  user_role: 'customer',
+  admin_notes: ''
+})
 
 let searchDebounce = null
 
@@ -199,6 +217,99 @@ async function handleBulkResolve() {
   }
 }
 
+function openCreateLogModal() {
+  createLogForm.severity = 'error'
+  createLogForm.source = 'backend'
+  createLogForm.http_method = 'MANUAL'
+  createLogForm.path = '/manual-incident'
+  createLogForm.status_code = 500
+  createLogForm.error_code = 'MANUAL_REPORTED_INCIDENT'
+  createLogForm.message = ''
+  createLogForm.user_name = ''
+  createLogForm.user_email = ''
+  createLogForm.user_role = 'customer'
+  createLogForm.admin_notes = ''
+  showCreateLogModal.value = true
+}
+
+async function handleCreateManualLog() {
+  if (createLogForm.path.trim().length < 1) {
+    toast.error('Path / endpoint insiden wajib diisi.')
+    return
+  }
+  if (createLogForm.error_code.trim().length < 2) {
+    toast.error('Error code minimal 2 karakter.')
+    return
+  }
+  if (createLogForm.message.trim().length < 2) {
+    toast.error('Pesan insiden minimal 2 karakter.')
+    return
+  }
+  savingCreateLog.value = true
+  try {
+    const created = await store.adminCreateSystemLog({
+      severity: createLogForm.severity,
+      source: createLogForm.source,
+      http_method: createLogForm.http_method.trim() || 'MANUAL',
+      path: createLogForm.path.trim(),
+      status_code: createLogForm.status_code === '' || createLogForm.status_code === null ? null : Number(createLogForm.status_code),
+      error_code: createLogForm.error_code.trim().toUpperCase(),
+      message: createLogForm.message.trim(),
+      user_name: createLogForm.user_name.trim() || undefined,
+      user_email: createLogForm.user_email.trim() || undefined,
+      user_role: createLogForm.user_role || 'customer',
+      admin_notes: createLogForm.admin_notes.trim() || undefined
+    })
+    toast.success(`Tiket error manual ${created?.ticket_code || ''} berhasil dicatat.`)
+    showCreateLogModal.value = false
+    await loadLogs(1)
+  } catch (err) {
+    toast.error(err?.message || 'Gagal mencatat insiden manual.')
+  } finally {
+    savingCreateLog.value = false
+  }
+}
+
+async function handleDeleteLog(item) {
+  if (!item?.id) return
+  const ok = await confirmStore.open({
+    title: 'Hapus Tiket Error?',
+    message: `Tiket ${item.ticket_code} (${item.error_code}) akan dihapus permanen dari database log.`,
+    confirmText: 'Hapus Tiket',
+    cancelText: 'Batal',
+    variant: 'danger'
+  })
+  if (!ok) return
+  try {
+    await store.adminDeleteSystemLog(item.id)
+    toast.success(`Tiket ${item.ticket_code} berhasil dihapus.`)
+    if (activeDetail.value?.id === item.id) {
+      activeDetail.value = null
+    }
+    await loadLogs(pagination.value.page)
+  } catch (err) {
+    toast.error(err?.message || 'Gagal menghapus tiket log.')
+  }
+}
+
+async function handlePurgeResolved() {
+  const ok = await confirmStore.open({
+    title: 'Bersihkan Log Resolved & Ignored?',
+    message: 'Semua tiket error dengan status "resolved" dan "ignored" akan dihapus permanen untuk merapikan penyimpanan.',
+    confirmText: 'Ya, Bersihkan',
+    cancelText: 'Batal',
+    variant: 'danger'
+  })
+  if (!ok) return
+  try {
+    const res = await store.adminPurgeResolvedSystemLogs()
+    toast.success(`${res?.deleted_count ?? 0} log resolved/ignored berhasil dibersihkan.`)
+    await loadLogs(1)
+  } catch (err) {
+    toast.error(err?.message || 'Gagal membersihkan log resolved.')
+  }
+}
+
 function exportCsv() {
   if (!items.value.length) {
     toast.info('Tidak ada data log untuk diekspor.')
@@ -275,6 +386,22 @@ function statusBadgeClass(st) {
         >
           <CheckCheck class="h-4 w-4" />
           <span>Tandai Resolved ({{ selectedIds.length }})</span>
+        </button>
+        <button
+          type="button"
+          @click="openCreateLogModal"
+          class="inline-flex items-center gap-1.5 rounded-xl border-2 border-black bg-[#72a5e4] px-3.5 py-2 text-xs font-black text-black shadow-[3px_3px_0_#000] hover:-translate-y-0.5 transition-all"
+        >
+          <Plus class="h-4 w-4" />
+          <span>Catat Insiden</span>
+        </button>
+        <button
+          type="button"
+          @click="handlePurgeResolved"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-black bg-white px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
+        >
+          <Trash2 class="h-4 w-4" />
+          <span>Bersihkan Resolved</span>
         </button>
         <button
           type="button"
@@ -466,14 +593,24 @@ function statusBadgeClass(st) {
                 </span>
               </td>
               <td class="p-3 text-right whitespace-nowrap">
-                <button
-                  type="button"
-                  @click="openTicketDetail(item)"
-                  class="inline-flex items-center gap-1 rounded-lg border border-black bg-white px-2.5 py-1 text-[11px] font-bold text-black hover:bg-[#72a5e4] transition-colors"
-                >
-                  <Eye class="h-3.5 w-3.5" />
-                  <span>Detail</span>
-                </button>
+                <div class="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    @click="openTicketDetail(item)"
+                    class="inline-flex items-center gap-1 rounded-lg border border-black bg-white px-2.5 py-1 text-[11px] font-bold text-black hover:bg-[#72a5e4] transition-colors"
+                  >
+                    <Eye class="h-3.5 w-3.5" />
+                    <span>Detail</span>
+                  </button>
+                  <button
+                    type="button"
+                    @click="handleDeleteLog(item)"
+                    title="Hapus Tiket Log"
+                    class="inline-flex items-center justify-center rounded-lg border border-black bg-white p-1.5 text-rose-700 hover:bg-rose-50 transition-colors"
+                  >
+                    <Trash2 class="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -670,25 +807,113 @@ function statusBadgeClass(st) {
                   />
                 </div>
               </div>
-              <div class="flex items-center justify-end gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
-                  @click="activeDetail = null"
-                  class="rounded-xl border border-black bg-white px-4 py-2 text-xs font-bold"
+                  @click="handleDeleteLog(activeDetail)"
+                  class="inline-flex items-center gap-1.5 rounded-xl border border-black bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
                 >
-                  Tutup
+                  <Trash2 class="h-3.5 w-3.5" /> Hapus Tiket
                 </button>
-                <button
-                  type="button"
-                  :disabled="savingTriage"
-                  @click="saveTriage"
-                  class="rounded-xl border-2 border-black bg-[#72a5e4] px-4 py-2 text-xs font-black text-black shadow-[3px_3px_0_#000] disabled:opacity-50"
-                >
-                  {{ savingTriage ? 'Menyimpan...' : 'Simpan Status Tiket' }}
-                </button>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    @click="activeDetail = null"
+                    class="rounded-xl border border-black bg-white px-4 py-2 text-xs font-bold"
+                  >
+                    Tutup
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="savingTriage"
+                    @click="saveTriage"
+                    class="rounded-xl border-2 border-black bg-[#72a5e4] px-4 py-2 text-xs font-black text-black shadow-[3px_3px_0_#000] disabled:opacity-50"
+                  >
+                    {{ savingTriage ? 'Menyimpan...' : 'Simpan Status Tiket' }}
+                  </button>
+                </div>
               </div>
             </div>
           </template>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Modal: Catat Insiden Manual -->
+    <Teleport to="body">
+      <div
+        v-if="showCreateLogModal"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+        @click.self="showCreateLogModal = false"
+      >
+        <div class="w-full max-w-lg rounded-2xl border-2 border-black bg-[#fafaf9] p-6 shadow-[6px_6px_0_#000] space-y-4 max-h-[90vh] overflow-y-auto">
+          <div class="flex items-center justify-between border-b border-black/15 pb-3">
+            <h3 class="text-base font-black text-black">Catat Insiden / Error Tiket Manual</h3>
+            <button type="button" @click="showCreateLogModal = false" class="rounded-lg border border-black bg-white p-1">
+              <X class="h-4 w-4" />
+            </button>
+          </div>
+          <form @submit.prevent="handleCreateManualLog" class="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block font-bold text-black mb-1">Severity</label>
+              <select v-model="createLogForm.severity" class="w-full rounded-xl border border-black bg-white px-3 py-2 font-semibold">
+                <option value="critical">Critical</option>
+                <option value="error">Error</option>
+                <option value="warning">Warning</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Source</label>
+              <select v-model="createLogForm.source" class="w-full rounded-xl border border-black bg-white px-3 py-2 font-semibold">
+                <option value="backend">Backend</option>
+                <option value="frontend">Frontend</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Error Code *</label>
+              <input v-model="createLogForm.error_code" required class="w-full rounded-xl border border-black bg-white px-3 py-2 font-mono uppercase" />
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">HTTP Status / Method</label>
+              <div class="grid grid-cols-2 gap-2">
+                <input v-model="createLogForm.http_method" placeholder="MANUAL" class="w-full rounded-xl border border-black bg-white px-2.5 py-2 font-mono" />
+                <input v-model.number="createLogForm.status_code" type="number" min="0" max="999" class="w-full rounded-xl border border-black bg-white px-2.5 py-2 font-mono" />
+              </div>
+            </div>
+            <div class="col-span-2">
+              <label class="block font-bold text-black mb-1">Path / Halaman *</label>
+              <input v-model="createLogForm.path" required placeholder="/checkout/event-x" class="w-full rounded-xl border border-black bg-white px-3 py-2 font-mono" />
+            </div>
+            <div class="col-span-2">
+              <label class="block font-bold text-black mb-1">Pesan Insiden *</label>
+              <textarea v-model="createLogForm.message" rows="2" required placeholder="Ringkasan keluhan user atau kendala teknis..." class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Nama User (Opsional)</label>
+              <input v-model="createLogForm.user_name" class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div>
+              <label class="block font-bold text-black mb-1">Email User (Opsional)</label>
+              <input v-model="createLogForm.user_email" type="email" class="w-full rounded-xl border border-black bg-white px-3 py-2" />
+            </div>
+            <div class="col-span-2">
+              <label class="block font-bold text-black mb-1">Role User &amp; Catatan Admin</label>
+              <div class="grid grid-cols-3 gap-2">
+                <select v-model="createLogForm.user_role" class="rounded-xl border border-black bg-white px-3 py-2 font-semibold">
+                  <option value="customer">Customer</option>
+                  <option value="organizer">Organizer</option>
+                  <option value="admin">Admin</option>
+                </select>
+                <input v-model="createLogForm.admin_notes" placeholder="Catatan awal investigasi..." class="col-span-2 rounded-xl border border-black bg-white px-3 py-2" />
+              </div>
+            </div>
+            <div class="col-span-2 flex justify-end gap-2 pt-2">
+              <button type="button" @click="showCreateLogModal = false" class="rounded-full border border-black bg-white px-4 py-2 font-bold">Batal</button>
+              <button type="submit" :disabled="savingCreateLog" class="rounded-full border-2 border-black bg-[#72a5e4] px-5 py-2 font-black text-black">
+                {{ savingCreateLog ? 'Menyimpan...' : 'Buat Tiket Error' }}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </Teleport>
