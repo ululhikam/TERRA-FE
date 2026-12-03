@@ -138,7 +138,7 @@ function decrementQty() {
 
 function speakerAvatar(sp) {
   if (sp?.avatar_url) return sp.avatar_url
-  return `https://ui-avatars.com/api/?name=${encodeURIComponent(sp?.name || 'Guest')}&background=72a5e4&color=000`
+  return `https://ui-avatars.com/api/?name=${encodeURIComponent(sp?.name || 'Guest')}&background=72a5e4&color=000&size=400&bold=true`
 }
 
 async function handleSubmitSurvey(srv) {
@@ -283,35 +283,46 @@ async function shareEvent() {
         </div>
 
         <!-- Guest Star & Pemateri -->
-        <div class="space-y-3.5 pt-3">
-          <h2 class="text-lg font-bold text-black font-sans">Guest Star &amp; Pemateri</h2>
+        <div v-if="(event.speakers || []).length" class="space-y-4 pt-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-lg font-bold text-black font-sans">Guest Star &amp; Pemateri</h2>
+            <span class="rounded-full border border-black bg-[#72a5e4]/25 px-3 py-0.5 text-[11px] font-bold text-black">
+              {{ (event.speakers || []).length }} Lineup
+            </span>
+          </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             <div
               v-for="sp in (event.speakers || [])"
               :key="sp.id"
-              class="rounded-xl border border-black bg-[#fafaf9] p-4 space-y-3 flex flex-col justify-between"
+              class="group overflow-hidden rounded-2xl border-2 border-black bg-[#fafaf9] shadow-[4px_4px_0_#000] hover:-translate-y-0.5 transition-transform flex flex-col justify-between"
             >
-              <div class="space-y-2.5">
-                <div class="flex items-center gap-3">
+              <div>
+                <div class="relative aspect-[4/3] w-full overflow-hidden border-b-2 border-black bg-white">
                   <img
                     :src="speakerAvatar(sp)"
                     :alt="sp.name"
                     @error="(e) => { e.target.src = speakerAvatar({ name: sp.name }) }"
-                    class="h-10 w-10 rounded-lg border border-black object-cover shrink-0 bg-white"
+                    class="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
                   />
-                  <div>
-                    <span class="text-[8px] font-bold uppercase tracking-wider text-slate-400 block">
-                      {{ sp.type || 'PEMATERI' }}
-                    </span>
-                    <h4 class="text-xs font-bold text-black leading-snug">{{ sp.name }}</h4>
-                  </div>
+                  <span
+                    class="absolute left-3 top-3 rounded-full border border-black px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0_#000]"
+                    :class="String(sp.type || '').toLowerCase().includes('guest') ? 'bg-[#72a5e4] text-black' : 'bg-white text-black'"
+                  >
+                    {{ sp.type || 'PEMATERI' }}
+                  </span>
                 </div>
-                <p class="text-[10px] text-slate-500">{{ sp.role_title }}</p>
+
+                <div class="p-4 space-y-1">
+                  <h4 class="text-base font-black text-black leading-snug">{{ sp.name }}</h4>
+                  <p v-if="sp.role_title" class="text-xs font-medium text-slate-600 leading-snug">
+                    {{ sp.role_title }}
+                  </p>
+                </div>
               </div>
 
-              <div class="pt-2.5 border-t border-black/10">
-                <p class="text-[11px] font-bold text-black leading-snug">{{ sp.topic }}</p>
+              <div v-if="sp.topic" class="px-4 pb-4 pt-2.5 border-t border-black/10">
+                <p class="text-xs font-bold text-black leading-snug">{{ sp.topic }}</p>
               </div>
             </div>
           </div>
