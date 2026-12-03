@@ -39,6 +39,9 @@ import {
   QrCode,
   ArrowRight,
   ArrowUpRight,
+  ArrowLeft,
+  Info,
+  Share2,
   Layers
 } from 'lucide-vue-next'
 
@@ -382,24 +385,85 @@ const currentHeroDate = computed(() =>
 function nextSlide() {
   if (!heroSlides.value.length) return
   activeSlide.value = (activeSlide.value + 1) % heroSlides.value.length
+  startHeroTimer()
 }
 
 function prevSlide() {
   if (!heroSlides.value.length) return
   activeSlide.value = (activeSlide.value - 1 + heroSlides.value.length) % heroSlides.value.length
+  startHeroTimer()
 }
 
 function goToSlide(idx) {
   activeSlide.value = idx
+  startHeroTimer()
 }
 
+// Autoplay: advances every 5s, paused while hovering; manual navigation resets the timer.
 function startHeroTimer() {
   stopHeroTimer()
   heroInterval = setInterval(() => {
     if (!heroPaused.value && heroSlides.value.length > 1) {
-      nextSlide()
+      activeSlide.value = (activeSlide.value + 1) % heroSlides.value.length
     }
   }, 5000)
+}
+
+// Coverflow geometry: signed circular distance from the focused slide.
+function coverflowOffset(idx) {
+  const n = heroSlides.value.length
+  let d = idx - activeSlide.value
+  if (d > n / 2) d -= n
+  if (d < -n / 2) d += n
+  return d
+}
+
+function coverflowStyle(idx) {
+  const d = coverflowOffset(idx)
+  const abs = Math.abs(d)
+  const dir = Math.sign(d)
+  if (abs === 0) {
+    return { transform: 'translateX(-50%) translateZ(0) rotateY(0deg) scale(1)', zIndex: 30, opacity: 1 }
+  }
+  if (abs === 1) {
+    return {
+      transform: `translateX(calc(-50% + var(--spread) * ${dir})) translateZ(-140px) rotateY(${-dir * 38}deg) scale(0.82)`,
+      zIndex: 20,
+      opacity: 1
+    }
+  }
+  if (abs === 2) {
+    return {
+      transform: `translateX(calc(-50% + var(--spread) * ${dir * 1.55})) translateZ(-260px) rotateY(${-dir * 44}deg) scale(0.7)`,
+      zIndex: 10,
+      opacity: 0.95
+    }
+  }
+  return {
+    transform: `translateX(calc(-50% + var(--spread) * ${dir * 2})) translateZ(-400px) scale(0.6)`,
+    zIndex: 0,
+    opacity: 0,
+    pointerEvents: 'none'
+  }
+}
+
+const heroShareCopied = ref(false)
+async function shareHeroEvent(evt) {
+  if (!evt) return
+  const url = `${window.location.origin}/events/${evt.slug || evt.id}`
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: evt.title, url })
+      return
+    }
+    await navigator.clipboard.writeText(url)
+    heroShareCopied.value = true
+    setTimeout(() => {
+      heroShareCopied.value = false
+    }, 1800)
+  } catch {
+    // user cancelled share sheet or clipboard unavailable
+  }
 }
 
 function stopHeroTimer() {
@@ -715,172 +779,104 @@ const funEvents = computed(() => {
     </div>
 
     <!-- =================================================================== -->
-    <!-- 2. FULL-BLEED CINEMATIC HERO CAROUSEL (REFERENCE-MATCHED LAYOUT)    -->
+    <!-- 2. HERO COVERFLOW CAROUSEL (GLASS STAGE, REFERENCE-MATCHED)         -->
     <!-- =================================================================== -->
     <section
       v-if="!isFilterActive"
-      class="relative w-full overflow-hidden border-b-2 border-black bg-[#090d16] h-[270px] sm:h-[340px] lg:h-[400px] group"
+      class="hero-stage relative w-full overflow-hidden border-b-2 border-black"
       @mouseenter="heroPaused = true"
       @mouseleave="heroPaused = false"
     >
-      <template v-if="currentHeroSlide">
-        <!-- Full-Bleed Event Poster/Banner Image -->
-        <img
-          :src="currentHeroSlide.banner_url || currentHeroSlide.poster_url || FALLBACK_POSTER"
-          :alt="currentHeroSlide.title"
-          class="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.02]"
-        />
+      <!-- Soft cobalt atmosphere -->
+      <div class="absolute inset-0 bg-gradient-to-b from-[#9dbde6] via-[#86abdb] to-[#7aa2d6]" />
+      <div
+        class="pointer-events-none absolute inset-0"
+        style="background: radial-gradient(ellipse at 50% 45%, rgba(255, 255, 255, 0.35), transparent 62%);"
+      />
 
-        <!-- Atmospheric Stage Vignette + Subtle TERRA Grid & Cobalt Spotlight -->
-        <div class="absolute inset-0 bg-gradient-to-r from-[#090d16]/92 via-[#090d16]/55 to-[#090d16]/90" />
-        <div
-          class="pointer-events-none absolute inset-0"
-          style="
-            background: radial-gradient(circle at 50% 30%, rgba(114, 165, 228, 0.24), transparent 58%);
-          "
-        />
-        <div
-          class="pointer-events-none absolute inset-0 opacity-15"
-          style="
-            background-image:
-              linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
-              linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
-            background-size: 36px 36px;
-          "
-        />
-
-        <!-- Balanced 3-Zone Editorial Stage Composition -->
-        <div class="relative z-10 mx-auto flex h-full max-w-[1080px] items-center justify-between gap-6 px-10 sm:px-14 pb-12">
-          <!-- Left Zone: Eyebrow + Big Display Title + Venue Subtitle -->
-          <div class="max-w-md min-w-0">
-            <p class="font-mono text-[10px] sm:text-xs font-bold uppercase tracking-[0.22em] text-[#72a5e4] truncate">
-              TERRA OFFICIAL • {{ currentHeroSlide.category || 'EVENT UNGGULAN' }}
-            </p>
-            <h1 class="mt-2 text-2xl sm:text-4xl lg:text-[42px] font-black uppercase leading-[1.03] tracking-tight text-white line-clamp-2">
-              {{ currentHeroSlide.title }}
-            </h1>
-            <p class="mt-2 text-xs sm:text-sm font-medium text-slate-300 line-clamp-1">
-              {{ currentHeroSlide.organization_name || currentHeroSlide.venue_name || currentHeroSlide.location_name || 'Event Resmi TERRA' }}
-            </p>
-
-            <!-- Compact Mobile Date + CTA -->
-            <div class="mt-3.5 flex sm:hidden items-center gap-2.5 flex-wrap">
-              <span class="rounded-full border border-white/25 bg-black/50 px-2.5 py-1 font-mono text-[10px] font-bold text-white">
-                {{ formatDate(currentHeroSlide.start_at || currentHeroSlide.start_date) }}
-              </span>
+      <div class="relative z-10 w-full px-0 pt-4 sm:pt-6 pb-5">
+        <template v-if="heroSlides.length">
+          <!-- 3D coverflow stage -->
+          <div
+            class="relative mx-auto w-full h-[235px] sm:h-[345px] lg:h-[430px] xl:h-[470px] [--card-w:calc(100vw-20px)] sm:[--card-w:calc(100vw-48px)] lg:[--card-w:min(94vw,1480px)] [--spread:85vw] sm:[--spread:72vw] lg:[--spread:68vw]"
+            style="perspective: 1400px;"
+          >
+            <!-- Cards (Full Image Only) -->
+            <div
+              v-for="(slide, idx) in heroSlides"
+              :key="`cf-${slide.id}`"
+              class="hero-card absolute left-1/2 top-[12px] sm:top-[18px]"
+              :style="coverflowStyle(idx)"
+            >
+              <!-- Focused ticket/event card -->
               <RouterLink
-                :to="`/events/${currentHeroSlide.slug || currentHeroSlide.id}`"
-                class="luxury-pill inline-flex items-center gap-1 rounded-full border border-black bg-[#72a5e4] px-3.5 py-1 text-[11px] font-black text-black shadow-[2px_2px_0_#000]"
+                v-if="idx === activeSlide"
+                :to="`/events/${slide.slug || slide.id}`"
+                :aria-label="slide.title"
+                class="group/card relative block h-[210px] sm:h-[310px] lg:h-[390px] xl:h-[430px] w-full overflow-hidden rounded-[20px] border-2 border-black bg-black shadow-[5px_5px_0_#000]"
               >
-                <span>Beli Tiket</span>
-                <ArrowRight class="h-3 w-3" />
+                <img
+                  :src="slide.banner_url || slide.poster_url || FALLBACK_POSTER"
+                  :alt="slide.title"
+                  class="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover/card:scale-[1.03]"
+                />
               </RouterLink>
-            </div>
-          </div>
 
-          <!-- Center Focal Emblem (Date Crest inspired by reference center stage emblem) -->
-          <div class="hidden lg:flex flex-col items-center justify-center shrink-0 select-none">
-            <div class="flex flex-col items-center justify-center rounded-2xl border border-[#72a5e4]/40 bg-black/35 px-7 py-4 backdrop-blur-xs shadow-[0_0_40px_rgba(114,165,228,0.2)]">
-              <span class="font-editorial text-6xl xl:text-7xl text-white/95 leading-none drop-shadow-[0_0_24px_rgba(114,165,228,0.55)]">
-                {{ currentHeroDate.day }}
-              </span>
-              <span class="font-mono text-[11px] font-bold tracking-[0.28em] text-[#72a5e4] uppercase mt-1">
-                {{ currentHeroDate.month }}
-              </span>
-            </div>
-          </div>
-
-          <!-- Right Zone: Weekday / Full Date / Venue / CTA -->
-          <div class="hidden sm:flex flex-col items-end text-right max-w-xs shrink-0">
-            <span class="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#72a5e4]">
-              {{ currentHeroDate.weekday }}
-            </span>
-            <p class="mt-0.5 text-lg lg:text-2xl font-black uppercase tracking-wide text-white leading-tight">
-              {{ currentHeroDate.fullDate }}
-            </p>
-            <p class="mt-1 text-xs lg:text-sm font-bold uppercase tracking-wider text-slate-200 line-clamp-2">
-              {{ currentHeroSlide.venue_name || currentHeroSlide.location_name || 'ONLINE EVENT' }}
-            </p>
-
-            <div class="mt-4 flex items-center gap-3">
-              <span class="font-mono text-xs font-bold text-white/90">
-                {{ getPriceDisplay(currentHeroSlide) }}
-              </span>
-              <RouterLink
-                :to="`/events/${currentHeroSlide.slug || currentHeroSlide.id}`"
-                class="luxury-pill inline-flex items-center gap-1.5 rounded-full border border-black bg-[#72a5e4] px-4 py-1.5 text-xs font-black text-black shadow-[3px_3px_0_#000] hover:bg-white transition-colors"
+              <!-- Side cards -->
+              <button
+                v-else
+                type="button"
+                :aria-label="`Lihat ${slide.title}`"
+                @click="goToSlide(idx)"
+                class="relative block h-[210px] sm:h-[310px] lg:h-[390px] xl:h-[430px] w-full overflow-hidden rounded-[20px] border-2 border-black/70 bg-black cursor-pointer"
               >
-                <span>Beli Tiket</span>
-                <ArrowRight class="h-3.5 w-3.5" />
-              </RouterLink>
+                <img
+                  :src="slide.banner_url || slide.poster_url || FALLBACK_POSTER"
+                  :alt="slide.title"
+                  class="absolute inset-0 h-full w-full object-cover"
+                />
+              </button>
             </div>
+
+            <!-- Navigation arrows -->
+            <template v-if="heroSlides.length > 1">
+              <button
+                type="button"
+                @click="prevSlide"
+                aria-label="Slide sebelumnya"
+                class="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 z-40 flex h-9 w-10 sm:h-11 sm:w-12 items-center justify-center rounded-full border-[1.5px] border-black bg-white/90 text-black shadow-[2px_2px_0_#000] hover:bg-[#72a5e4] transition-all cursor-pointer"
+              >
+                <ArrowLeft class="h-4 w-4 sm:h-5 sm:w-5" />
+              </button>
+              <button
+                type="button"
+                @click="nextSlide"
+                aria-label="Slide berikutnya"
+                class="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 z-40 flex h-9 w-10 sm:h-11 sm:w-12 items-center justify-center rounded-full border-[1.5px] border-black bg-white/90 text-black shadow-[2px_2px_0_#000] hover:bg-[#72a5e4] transition-all cursor-pointer"
+              >
+                <ArrowRight class="h-4 w-4 sm:h-5 sm:w-5" />
+              </button>
+            </template>
           </div>
+
+          <!-- Dots -->
+          <div v-if="heroSlides.length > 1" class="mt-2 flex items-center justify-center gap-1.5">
+            <button
+              v-for="(slide, idx) in heroSlides"
+              :key="`dot-${slide.id}`"
+              type="button"
+              :aria-label="`Pilih slide ${idx + 1}`"
+              @click="goToSlide(idx)"
+              class="h-1.5 rounded-full transition-all cursor-pointer"
+              :class="idx === activeSlide ? 'w-6 bg-black' : 'w-1.5 bg-black/30 hover:bg-black/60'"
+            />
+          </div>
+        </template>
+
+        <!-- Loading skeleton -->
+        <div v-else class="relative mx-auto flex h-[235px] sm:h-[345px] lg:h-[430px] xl:h-[470px] items-center justify-center">
+          <div class="h-[210px] sm:h-[310px] lg:h-[390px] xl:h-[430px] w-[calc(100vw-20px)] sm:w-[calc(100vw-48px)] lg:w-[min(94vw,1480px)] animate-pulse rounded-[20px] border-2 border-black/20 bg-white/30" />
         </div>
-      </template>
-
-      <!-- Hero Loading Fallback -->
-      <div
-        v-else
-        class="relative z-10 mx-auto flex h-full max-w-[1080px] flex-col items-center justify-center px-6 text-center text-white"
-      >
-        <p class="font-mono text-xs font-bold uppercase tracking-[0.22em] text-[#72a5e4]">
-          TERRA MARKETPLACE
-        </p>
-        <h1 class="mt-2 text-2xl sm:text-4xl font-black tracking-tight">
-          Temukan Event &amp; Tiket Resmi Pilihanmu
-        </h1>
-      </div>
-
-      <!-- Left & Right Carousel Arrows -->
-      <button
-        v-if="heroSlides.length > 1"
-        type="button"
-        @click="prevSlide"
-        aria-label="Slide sebelumnya"
-        class="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white backdrop-blur-sm hover:border-black hover:bg-[#72a5e4] hover:text-black transition-all cursor-pointer"
-      >
-        <ChevronLeft class="h-4 w-4" />
-      </button>
-      <button
-        v-if="heroSlides.length > 1"
-        type="button"
-        @click="nextSlide"
-        aria-label="Slide berikutnya"
-        class="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white backdrop-blur-sm hover:border-black hover:bg-[#72a5e4] hover:text-black transition-all cursor-pointer"
-      >
-        <ChevronRight class="h-4 w-4" />
-      </button>
-
-      <!-- Bottom-Left Pagination Dots (Matching Reference Position) -->
-      <div
-        v-if="heroSlides.length > 1"
-        class="absolute bottom-4 left-4 sm:left-8 z-20 flex items-center gap-1.5"
-      >
-        <button
-          v-for="(slide, idx) in heroSlides"
-          :key="slide.id"
-          type="button"
-          :aria-label="`Pilih slide ${idx + 1}`"
-          @click="goToSlide(idx)"
-          class="h-1.5 rounded-full transition-all cursor-pointer"
-          :class="idx === activeSlide ? 'w-5 bg-[#72a5e4]' : 'w-1.5 bg-white/40 hover:bg-white/75'"
-        />
-      </div>
-
-      <!-- Centered Floating White Bottom Pill Bar -->
-      <div class="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 max-w-[92vw]">
-        <RouterLink
-          to="/organizer/register"
-          class="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-black bg-white/95 px-3 sm:px-4 py-1.5 text-[11px] sm:text-xs font-bold text-black shadow-[3px_3px_0_#000] hover:-translate-y-0.5 transition-all whitespace-nowrap"
-        >
-          <span class="hidden sm:inline">Buat Event atau Jual Tiket Resmi di</span>
-          <span class="sm:hidden">Kelola Event di</span>
-          <span class="inline-flex items-center gap-1 rounded-md border border-black bg-[#72a5e4] px-2 py-0.5 text-[10px] sm:text-[11px] font-black text-black">
-            <Ticket class="h-3 w-3" />
-            <span>TERRA Studio</span>
-            <ArrowUpRight class="h-3 w-3" />
-          </span>
-        </RouterLink>
       </div>
     </section>
 
@@ -1473,3 +1469,15 @@ const funEvents = computed(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.hero-card {
+  width: var(--card-w);
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s ease, filter 0.6s ease;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-card { transition: none; }
+}
+</style>
