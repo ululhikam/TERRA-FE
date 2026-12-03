@@ -144,7 +144,10 @@ async function handleSpeakerAvatarUpload(e) {
 }
 
 function addGalleryItem() {
-  if (!newGalleryUrl.value.trim()) return
+  if (!newGalleryUrl.value.trim()) {
+    toast.error('Masukkan URL gambar galeri terlebih dahulu.')
+    return
+  }
   form.gallery.push(newGalleryUrl.value.trim())
   newGalleryUrl.value = ''
   toast.success('Gambar galeri ditambahkan.')
@@ -155,7 +158,10 @@ function removeGalleryItem(idx) {
 }
 
 function addSpeaker() {
-  if (!newSpeaker.name.trim()) return
+  if (!newSpeaker.name.trim()) {
+    toast.error('Nama guest star / pemateri wajib diisi.')
+    return
+  }
   form.speakers.push({
     id: 'sp-' + Date.now(),
     name: newSpeaker.name.trim(),
@@ -176,7 +182,10 @@ function removeSpeaker(idx) {
 }
 
 function addSchedule() {
-  if (!newSchedule.title.trim()) return
+  if (!newSchedule.title.trim()) {
+    toast.error('Judul sesi rundown wajib diisi.')
+    return
+  }
   form.schedules.push({
     id: 'sc-' + Date.now(),
     date: newSchedule.date || (form.start_at ? form.start_at.slice(0, 10) : ''),
@@ -200,6 +209,14 @@ function removeSchedule(idx) {
 
 async function saveChanges() {
   if (!event.value) return
+  if (!form.title.trim()) {
+    toast.error('Judul event wajib diisi.')
+    return
+  }
+  if (form.start_at && form.end_at && new Date(form.end_at) < new Date(form.start_at)) {
+    toast.error('Waktu selesai event tidak boleh lebih awal dari waktu mulai.')
+    return
+  }
   try {
     await store.updateEventProfile(event.value.id, {
       title: form.title,

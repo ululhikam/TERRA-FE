@@ -3,12 +3,14 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
+import { useConfirmStore } from '@/stores/confirm'
 import { sanitizeCsvCell } from '@/utils/formatters'
 import { X, Plus, Download, Pencil, Trash2 } from 'lucide-vue-next'
 
 const route = useRoute()
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
+const confirmStore = useConfirmStore()
 
 const eventId = computed(() => route.params.eventId || store.activeEvent?.id || 'evt-1')
 
@@ -144,7 +146,10 @@ function openEditVendor(v) {
 }
 
 async function saveVendor() {
-  if (!newName.value.trim()) return
+  if (!newName.value.trim()) {
+    toast.error('Nama vendor wajib diisi.')
+    return
+  }
   savingVendor.value = true
   try {
     const payload = {
@@ -170,7 +175,13 @@ async function saveVendor() {
 }
 
 async function removeVendor(v) {
-  if (!window.confirm(`Hapus vendor "${v.name}"?`)) return
+  const ok = await confirmStore.open({
+    title: 'Hapus Vendor',
+    message: `Hapus vendor "${v.name}" dari daftar operasional event ini?`,
+    confirmText: 'Ya, Hapus',
+    variant: 'danger'
+  })
+  if (!ok) return
   try {
     await store.deleteVendor(v.id)
     toast.success(`Vendor "${v.name}" dihapus.`)
@@ -200,7 +211,10 @@ function openEditSponsor(s) {
 }
 
 async function saveSponsor() {
-  if (!spName.value.trim()) return
+  if (!spName.value.trim()) {
+    toast.error('Nama sponsor wajib diisi.')
+    return
+  }
   savingSponsor.value = true
   try {
     const payload = {
@@ -226,7 +240,13 @@ async function saveSponsor() {
 }
 
 async function removeSponsor(s) {
-  if (!window.confirm(`Hapus sponsor "${s.name}"?`)) return
+  const ok = await confirmStore.open({
+    title: 'Hapus Sponsor',
+    message: `Hapus sponsor "${s.name}" dari daftar sponsorship event ini?`,
+    confirmText: 'Ya, Hapus',
+    variant: 'danger'
+  })
+  if (!ok) return
   try {
     await store.deleteSponsor(s.id)
     toast.success(`Sponsor "${s.name}" dihapus.`)
@@ -269,7 +289,13 @@ async function handleDownloadDoc(doc) {
 }
 
 async function removeDoc(doc) {
-  if (!window.confirm(`Hapus dokumen "${doc.file_name || doc.name}"?`)) return
+  const ok = await confirmStore.open({
+    title: 'Hapus Dokumen',
+    message: `Hapus dokumen "${doc.file_name || doc.name}"? File ini tidak akan dapat diunduh lagi.`,
+    confirmText: 'Ya, Hapus',
+    variant: 'danger'
+  })
+  if (!ok) return
   try {
     await store.deleteDocument(doc.id)
     toast.success('Dokumen dihapus.')
@@ -286,7 +312,10 @@ function switchTab(tab) {
 }
 
 async function saveSurvey() {
-  if (!surveyTitle.value.trim()) return
+  if (!surveyTitle.value.trim()) {
+    toast.error('Judul survei wajib diisi.')
+    return
+  }
   savingSurvey.value = true
   try {
     const questions = surveyQuestions.value

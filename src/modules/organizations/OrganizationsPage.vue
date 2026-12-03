@@ -2,11 +2,13 @@
 import { ref } from 'vue'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
+import { useConfirmStore } from '@/stores/confirm'
 import { slugify } from '@/utils/formatters'
 import { X, Pencil, Trash2, Users, ShieldCheck } from 'lucide-vue-next'
 
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
+const confirmStore = useConfirmStore()
 
 const showForm = ref(false)
 const editingOrgId = ref(null)
@@ -72,7 +74,18 @@ async function handleOrgMediaUpload(e, target) {
 }
 
 async function saveOrg() {
-  if (!orgName.value.trim()) return
+  if (!orgName.value.trim()) {
+    toast.error('Nama organisasi wajib diisi.')
+    return
+  }
+  if (orgEmail.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orgEmail.value.trim())) {
+    toast.error('Format email organisasi tidak valid.')
+    return
+  }
+  if (orgWebsite.value.trim() && !/^https?:\/\//i.test(orgWebsite.value.trim())) {
+    toast.error('URL website harus diawali http:// atau https://.')
+    return
+  }
   savingOrg.value = true
   try {
     const name = orgName.value.trim()
@@ -101,7 +114,13 @@ async function saveOrg() {
 }
 
 async function removeOrg(org) {
-  if (!window.confirm(`Hapus organisasi "${org.name}"? Tindakan ini tidak dapat dibatalkan.`)) return
+  const ok = await confirmStore.open({
+    title: 'Hapus Organisasi',
+    message: `Hapus organisasi "${org.name}"? Tindakan ini tidak dapat dibatalkan.`,
+    confirmText: 'Ya, Hapus Organisasi',
+    variant: 'danger'
+  })
+  if (!ok) return
   try {
     await store.deleteOrganization(org.id)
     toast.success(`Organisasi "${org.name}" dihapus.`)

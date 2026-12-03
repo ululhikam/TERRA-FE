@@ -3,11 +3,13 @@ import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
+import { useConfirmStore } from '@/stores/confirm'
 import { X, Copy, Check, Mail, Pencil } from 'lucide-vue-next'
 
 const route = useRoute()
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
+const confirmStore = useConfirmStore()
 
 const allPermissions = [
   'View Event',
@@ -69,7 +71,10 @@ async function copyInviteUrl() {
 }
 
 async function inviteMember() {
-  if (!email.value.trim()) return
+  if (!email.value.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
+    toast.error('Masukkan alamat email panitia yang valid.')
+    return
+  }
   submitting.value = true
   try {
     const invitedEmail = email.value.trim()
@@ -119,7 +124,13 @@ async function togglePermission(member, perm) {
 }
 
 async function removeMember(memberId) {
-  if (!window.confirm('Hapus anggota ini dari kepanitiaan event?')) return
+  const ok = await confirmStore.open({
+    title: 'Hapus Anggota Panitia',
+    message: 'Hapus anggota ini dari kepanitiaan event?',
+    confirmText: 'Ya, Hapus',
+    variant: 'danger'
+  })
+  if (!ok) return
   try {
     await store.removeTeamMember(route.params.eventId, memberId)
     toast.success('Anggota berhasil dihapus dari kepanitiaan.')

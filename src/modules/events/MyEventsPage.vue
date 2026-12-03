@@ -2,11 +2,13 @@
 import { RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
+import { useConfirmStore } from '@/stores/confirm'
 import { formatDate } from '@/utils/formatters'
 import { Trash2, Pencil, Globe, EyeOff } from 'lucide-vue-next'
 
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
+const confirmStore = useConfirmStore()
 
 async function duplicate(evt) {
   try {
@@ -38,7 +40,13 @@ async function unpublish(evt) {
 }
 
 async function removeEvent(evt) {
-  if (!window.confirm(`Hapus event "${evt.title}"? Data terkait tidak dapat dipulihkan dari daftar aktif.`)) return
+  const ok = await confirmStore.open({
+    title: 'Hapus Event',
+    message: `Hapus event "${evt.title}"? Data terkait tidak dapat dipulihkan dari daftar aktif.`,
+    confirmText: 'Ya, Hapus Event',
+    variant: 'danger'
+  })
+  if (!ok) return
   try {
     await store.deleteEvent(evt.id)
     toast.success(`Event "${evt.title}" dihapus.`)

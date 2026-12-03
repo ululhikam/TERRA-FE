@@ -80,7 +80,23 @@ async function handleEventMediaUpload(e, target) {
 }
 
 async function handleCreate() {
-  if (!title.value.trim() || creating.value) return
+  if (creating.value) return
+  if (!title.value.trim()) {
+    toast.error('Judul event wajib diisi.')
+    return
+  }
+  if (startAt.value && endAt.value && new Date(endAt.value) < new Date(startAt.value)) {
+    toast.error('Tanggal selesai event tidak boleh lebih awal dari tanggal mulai.')
+    return
+  }
+  if (Number(capacity.value || 0) < 1) {
+    toast.error('Kapasitas event minimal 1 peserta.')
+    return
+  }
+  if (onlineUrl.value.trim() && !/^https?:\/\//i.test(onlineUrl.value.trim())) {
+    toast.error('URL meeting online harus diawali http:// atau https://.')
+    return
+  }
   if (ticketMode.value === 'paid' && Number(ticketPrice.value || 0) < 1000) {
     toast.error('Harga tiket berbayar minimal Rp 1.000 untuk pembayaran Midtrans.')
     return

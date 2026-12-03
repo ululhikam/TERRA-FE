@@ -21,7 +21,10 @@ const form = reactive({
 })
 
 async function addCategory() {
-  if (!newCat.value.trim()) return
+  if (!newCat.value.trim()) {
+    toast.error('Nama kategori wajib diisi.')
+    return
+  }
   try {
     await store.createCategory({ name: newCat.value.trim() })
     newCat.value = ''

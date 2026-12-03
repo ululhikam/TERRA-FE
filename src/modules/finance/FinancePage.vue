@@ -3,12 +3,14 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
+import { useConfirmStore } from '@/stores/confirm'
 import { formatCurrency, sanitizeCsvCell } from '@/utils/formatters'
 import { Download, Plus, X, Pencil, Trash2 } from 'lucide-vue-next'
 
 const route = useRoute()
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
+const confirmStore = useConfirmStore()
 
 const eventId = computed(() => route.params.eventId || store.activeEvent?.id || 'evt-1')
 const paidTickets = computed(() => store.getPaidTicketBreakdown(eventId.value))
@@ -95,7 +97,15 @@ function openEditTx(type, item) {
 }
 
 async function saveTransaction() {
-  if (!description.value.trim() || Number(amount.value) < 0) return
+  if (!description.value.trim()) {
+    toast.error('Deskripsi transaksi wajib diisi.')
+    return
+  }
+  const numAmount = Number(amount.value)
+  if (Number.isNaN(numAmount) || numAmount <= 0) {
+    toast.error('Nominal transaksi harus lebih dari Rp 0.')
+    return
+  }
   savingTx.value = true
   try {
     const payload = {
@@ -120,7 +130,13 @@ async function saveTransaction() {
 }
 
 async function removeTransaction(type, item) {
-  if (!window.confirm(`Hapus catatan "${item.description}"?`)) return
+  const ok = await confirmStore.open({
+    title: 'Hapus Catatan Transaksi',
+    message: `Hapus catatan "${item.description}"? Saldo keuangan event akan dihitung ulang.`,
+    confirmText: 'Ya, Hapus',
+    variant: 'danger'
+  })
+  if (!ok) return
   try {
     await store.deleteFinanceRecord(type, item.id)
     toast.success('Catatan transaksi dihapus.')

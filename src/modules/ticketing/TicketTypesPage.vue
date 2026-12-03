@@ -3,12 +3,14 @@ import { computed, ref } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
+import { useConfirmStore } from '@/stores/confirm'
 import { formatCurrency } from '@/utils/formatters'
 import { Power, X, Pencil, Trash2, ExternalLink, Globe } from 'lucide-vue-next'
 
 const route = useRoute()
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
+const confirmStore = useConfirmStore()
 
 const event = computed(() => store.events.find((e) => e.id === route.params.eventId) || store.activeEvent)
 
@@ -56,7 +58,25 @@ function openEditTicket(tkt) {
 }
 
 async function saveTicketType() {
-  if (!name.value.trim() || !event.value) return
+  if (!event.value) return
+  if (!name.value.trim()) {
+    toast.error('Nama jenis tiket wajib diisi.')
+    return
+  }
+  const numPrice = Number(price.value || 0)
+  const numQty = Number(quantity.value || 0)
+  if (Number.isNaN(numPrice) || numPrice < 0) {
+    toast.error('Harga tiket tidak boleh bernilai negatif.')
+    return
+  }
+  if (numPrice > 0 && numPrice < 1000) {
+    toast.error('Harga tiket berbayar minimal Rp 1.000 (atau isi 0 untuk tiket gratis).')
+    return
+  }
+  if (Number.isNaN(numQty) || numQty < 1) {
+    toast.error('Kuota tiket minimal 1.')
+    return
+  }
   saving.value = true
   try {
     const payload = {
@@ -82,7 +102,13 @@ async function saveTicketType() {
 }
 
 async function removeTicket(tkt) {
-  if (!window.confirm(`Hapus jenis tiket "${tkt.name}"?`)) return
+  const ok = await confirmStore.open({
+    title: 'Hapus Jenis Tiket',
+    message: `Hapus jenis tiket "${tkt.name}"? Tiket yang sudah dibeli tidak akan terhapus, tetapi jenis tiket ini tidak lagi dijual.`,
+    confirmText: 'Ya, Hapus',
+    variant: 'danger'
+  })
+  if (!ok) return
   try {
     await store.deleteTicketType(tkt.id)
     toast.success(`Jenis tiket "${tkt.name}" dihapus.`)

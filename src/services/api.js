@@ -30,9 +30,20 @@ api.interceptors.response.use(
   (response) => response.data,
   (error) => {
     const status = error?.response?.status
-    const payload = error?.response?.data?.error || {
-      code: 'NETWORK_ERROR',
-      message: error.message || 'Gagal terhubung ke server API.'
+    const rawPayload = error?.response?.data?.error
+    const payload = rawPayload
+      ? { ...rawPayload }
+      : {
+          code: 'NETWORK_ERROR',
+          message: error.message || 'Gagal terhubung ke server API.'
+        }
+    if (Array.isArray(payload.details) && payload.details.length > 0) {
+      const detailMessages = payload.details
+        .map((d) => (typeof d === 'string' ? d : d?.message || (d?.field ? `${d.field} tidak valid` : '')))
+        .filter(Boolean)
+      if (detailMessages.length > 0) {
+        payload.message = detailMessages.join(' • ')
+      }
     }
     if (status === 401 && ['INVALID_TOKEN', 'UNAUTHORIZED'].includes(payload?.code)) {
       try {

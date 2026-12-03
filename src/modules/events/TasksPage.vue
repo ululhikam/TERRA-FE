@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import { useConfirmStore } from '@/stores/confirm'
 import api from '@/services/api'
 import { Plus, Pencil, Trash2, X, CheckSquare, MessageSquare } from 'lucide-vue-next'
 
@@ -11,6 +12,7 @@ const route = useRoute()
 const store = useEventWorkspaceStore()
 const authStore = useAuthStore()
 const toast = useToastStore()
+const confirmStore = useConfirmStore()
 
 const columns = ['To Do', 'In Progress', 'Review', 'Done', 'Cancelled']
 const newTaskTitle = ref('')
@@ -49,7 +51,10 @@ function getColumnTasks(col) {
 }
 
 async function addTask() {
-  if (!newTaskTitle.value.trim()) return
+  if (!newTaskTitle.value.trim()) {
+    toast.error('Judul task wajib diisi.')
+    return
+  }
   try {
     await store.addTask({
       event_id: route.params.eventId,
@@ -104,7 +109,10 @@ function openEditTask(task) {
 
 function addChecklistItem() {
   const text = newChecklistText.value.trim()
-  if (!text) return
+  if (!text) {
+    toast.error('Isi item checklist terlebih dahulu.')
+    return
+  }
   editChecklists.value.push({ text, done: false })
   newChecklistText.value = ''
 }
@@ -114,7 +122,11 @@ function removeChecklistItem(idx) {
 }
 
 async function submitTaskComment() {
-  if (!editingTaskId.value || !newCommentText.value.trim()) return
+  if (!editingTaskId.value) return
+  if (!newCommentText.value.trim()) {
+    toast.error('Komentar tidak boleh kosong.')
+    return
+  }
   addingComment.value = true
   try {
     const res = await api.post(`/tasks/${editingTaskId.value}/comments`, {
@@ -161,7 +173,13 @@ async function saveEditTask() {
 }
 
 async function removeTask(task) {
-  if (!window.confirm(`Hapus task "${task.title}"?`)) return
+  const ok = await confirmStore.open({
+    title: 'Hapus Task',
+    message: `Hapus task "${task.title}" dari papan Kanban?`,
+    confirmText: 'Ya, Hapus',
+    variant: 'danger'
+  })
+  if (!ok) return
   try {
     await store.deleteTask(task.id)
     toast.success(`Task "${task.title}" dihapus.`)

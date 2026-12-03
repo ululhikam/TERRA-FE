@@ -3,12 +3,14 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
+import { useConfirmStore } from '@/stores/confirm'
 import { sanitizeCsvCell } from '@/utils/formatters'
 import { Download, X, Pencil, Trash2 } from 'lucide-vue-next'
 
 const route = useRoute()
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
+const confirmStore = useConfirmStore()
 
 const search = ref('')
 const checkinFilter = ref('all')
@@ -66,7 +68,14 @@ function openEditParticipant(p) {
 }
 
 async function saveParticipant() {
-  if (!manualName.value.trim() || !manualEmail.value.trim()) return
+  if (!manualName.value.trim()) {
+    toast.error('Nama lengkap peserta wajib diisi.')
+    return
+  }
+  if (!manualEmail.value.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(manualEmail.value.trim())) {
+    toast.error('Masukkan alamat email peserta yang valid.')
+    return
+  }
   savingParticipant.value = true
   try {
     if (editingParticipantId.value) {
@@ -107,7 +116,13 @@ async function toggleCheckIn(p) {
 }
 
 async function removeParticipant(p) {
-  if (!window.confirm(`Hapus peserta "${p.full_name}" dari daftar event?`)) return
+  const ok = await confirmStore.open({
+    title: 'Hapus Peserta',
+    message: `Hapus peserta "${p.full_name}" dari daftar event?`,
+    confirmText: 'Ya, Hapus',
+    variant: 'danger'
+  })
+  if (!ok) return
   try {
     await store.deleteParticipant(p.id)
     toast.success(`Peserta "${p.full_name}" dihapus.`)

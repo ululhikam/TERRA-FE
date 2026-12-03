@@ -2,6 +2,7 @@
 import { onMounted, watch } from 'vue'
 import { RouterView } from 'vue-router'
 import ToastContainer from '@/components/common/ToastContainer.vue'
+import ConfirmModal from '@/components/common/ConfirmModal.vue'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useAuthStore } from '@/stores/auth'
 
@@ -46,4 +47,5 @@ watch(
 <template>
   <RouterView />
   <ToastContainer />
+  <ConfirmModal />
 </template>
