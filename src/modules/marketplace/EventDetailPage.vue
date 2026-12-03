@@ -295,34 +295,30 @@ async function shareEvent() {
             <div
               v-for="sp in (event.speakers || [])"
               :key="sp.id"
-              class="group overflow-hidden rounded-2xl border-2 border-black bg-[#fafaf9] shadow-[4px_4px_0_#000] hover:-translate-y-0.5 transition-transform flex flex-col justify-between"
+              class="group relative aspect-[3/4] overflow-hidden rounded-2xl border-2 border-black bg-slate-900 shadow-[4px_4px_0_#000] hover:-translate-y-0.5 transition-transform"
             >
-              <div>
-                <div class="aspect-[4/3] w-full overflow-hidden border-b-2 border-black bg-white">
-                  <img
-                    :src="speakerAvatar(sp)"
-                    :alt="sp.name"
-                    @error="(e) => { e.target.src = speakerAvatar({ name: sp.name }) }"
-                    class="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
-                  />
-                </div>
+              <img
+                :src="speakerAvatar(sp)"
+                :alt="sp.name"
+                @error="(e) => { e.target.src = speakerAvatar({ name: sp.name }) }"
+                class="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
+              />
 
-                <div class="p-4 sm:p-5 pt-4 space-y-1.5">
-                  <span
-                    class="inline-block rounded-full border border-black px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0_#000]"
-                    :class="String(sp.type || '').toLowerCase().includes('guest') ? 'bg-[#72a5e4] text-black' : 'bg-white text-black'"
-                  >
-                    {{ sp.type || 'PEMATERI' }}
-                  </span>
-                  <h4 class="text-base font-black text-black leading-snug pt-1">{{ sp.name }}</h4>
-                  <p v-if="sp.role_title" class="text-xs font-medium text-slate-600 leading-snug">
-                    {{ sp.role_title }}
-                  </p>
-                </div>
-              </div>
+              <span
+                class="absolute left-3 top-3 rounded-full border border-black px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0_#000]"
+                :class="String(sp.type || '').toLowerCase().includes('guest') ? 'bg-[#72a5e4] text-black' : 'bg-white text-black'"
+              >
+                {{ sp.type || 'PEMATERI' }}
+              </span>
 
-              <div v-if="sp.topic" class="px-4 pb-4 pt-2.5 border-t border-black/10">
-                <p class="text-xs font-bold text-black leading-snug">{{ sp.topic }}</p>
+              <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 pb-3.5 pt-10 text-white">
+                <h4 class="text-base font-black leading-tight drop-shadow-sm">{{ sp.name }}</h4>
+                <p v-if="sp.role_title" class="mt-0.5 text-xs font-medium text-white/85 line-clamp-1">
+                  {{ sp.role_title }}
+                </p>
+                <p v-if="sp.topic" class="mt-1 text-[11px] font-bold text-[#72a5e4] line-clamp-1">
+                  {{ sp.topic }}
+                </p>
               </div>
             </div>
           </div>
