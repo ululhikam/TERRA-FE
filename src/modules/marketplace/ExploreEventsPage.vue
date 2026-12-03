@@ -508,37 +508,70 @@ function parseEventDate(evt) {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-const scheduleEventsByTab = computed(() => {
+function parseEventEndDate(evt) {
+  const raw = evt?.end_at || evt?.end_date
+  if (!raw) return parseEventDate(evt)
+  const d = new Date(raw)
+  return Number.isNaN(d.getTime()) ? parseEventDate(evt) : d
+}
+
+function isEventInRange(evt, rangeStart, rangeEnd) {
+  const start = parseEventDate(evt)
+  if (!start) return false
+  const rawEnd = parseEventEndDate(evt) || start
+  const end = rawEnd < start ? start : rawEnd
+  return start <= rangeEnd && end >= rangeStart
+}
+
+const scheduleFilteredBuckets = computed(() => {
   const now = new Date()
-  const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59)
-  const weekEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
-  const monthEnd = new Date(now.getTime() + 31 * 24 * 60 * 60 * 1000)
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
+  const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
+  const weekEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 6, 23, 59, 59, 999)
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999)
 
   const sorted = [...allDiscoveryEvents.value].sort((a, b) => {
+    const endA = parseEventEndDate(a) || parseEventDate(a)
+    const endB = parseEventEndDate(b) || parseEventDate(b)
+    const upcomingA = endA ? endA >= todayStart : false
+    const upcomingB = endB ? endB >= todayStart : false
+    if (upcomingA !== upcomingB) return upcomingA ? -1 : 1
     const da = parseEventDate(a)?.getTime() || Number.MAX_SAFE_INTEGER
     const db = parseEventDate(b)?.getTime() || Number.MAX_SAFE_INTEGER
     return da - db
   })
 
-  const todayList = sorted.filter((e) => {
-    const d = parseEventDate(e)
-    return d && d >= now && d <= todayEnd
-  })
-  const thisWeek = sorted.filter((e) => {
-    const d = parseEventDate(e)
-    return d && d >= now && d <= weekEnd
-  })
-  const thisMonth = sorted.filter((e) => {
-    const d = parseEventDate(e)
-    return d && d >= now && d <= monthEnd
-  })
-
   return {
-    all: sorted.slice(0, 5),
-    today: (todayList.length ? todayList : sorted).slice(0, 5),
-    this_week: (thisWeek.length ? thisWeek : sorted).slice(0, 5),
-    this_month: (thisMonth.length ? thisMonth : sorted).slice(0, 5)
+    all: sorted,
+    today: sorted.filter((e) => isEventInRange(e, todayStart, todayEnd)),
+    this_week: sorted.filter((e) => isEventInRange(e, todayStart, weekEnd)),
+    this_month: sorted.filter((e) => isEventInRange(e, todayStart, monthEnd))
   }
+})
+
+const scheduleEventsByTab = computed(() => {
+  const b = scheduleFilteredBuckets.value
+  return {
+    all: b.all.slice(0, 5),
+    today: b.today.slice(0, 5),
+    this_week: b.this_week.slice(0, 5),
+    this_month: b.this_month.slice(0, 5)
+  }
+})
+
+const scheduleTabCounts = computed(() => {
+  const b = scheduleFilteredBuckets.value
+  return {
+    all: b.all.length,
+    today: b.today.length,
+    this_week: b.this_week.length,
+    this_month: b.this_month.length
+  }
+})
+
+const activeScheduleTabLabel = computed(() => {
+  const tab = scheduleTabs.find((t) => t.key === scheduleTab.value)
+  return tab ? tab.label.toLowerCase() : 'periode ini'
 })
 
 function ensureValidScheduleTab() {
@@ -1163,6 +1196,16 @@ const funEvents = computed(() => {
                   >
                     <component :is="t.icon" class="h-3 w-3" />
                     <span>{{ t.label }}</span>
+                    <span
+                      class="rounded-full px-1.5 py-0.2 text-[10px] font-mono leading-tight"
+                      :class="
+                        scheduleTab === t.key
+                          ? 'bg-black/15 text-black'
+                          : 'bg-slate-100 text-slate-600'
+                      "
+                    >
+                      {{ scheduleTabCounts[t.key] ?? 0 }}
+                    </span>
                   </button>
                 </div>
 
@@ -1177,7 +1220,7 @@ const funEvents = computed(() => {
               </div>
 
               <!-- 5 Stacked Timeline Rows -->
-              <div class="mt-4 relative">
+              <div v-if="activeScheduleEvents.length > 0" class="mt-4 relative">
                 <RouterLink
                   v-for="(evt, idx) in activeScheduleEvents"
                   :key="`sched-${evt.id}`"
@@ -1223,6 +1266,27 @@ const funEvents = computed(() => {
                     />
                   </div>
                 </RouterLink>
+              </div>
+              <div
+                v-else
+                class="mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-black/25 bg-[#fafaf9] px-4 py-10 text-center"
+              >
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-black bg-white text-slate-700 shadow-[2px_2px_0_#000]">
+                  <CalendarDays class="h-5 w-5" />
+                </div>
+                <p class="mt-3 text-sm font-bold text-black">
+                  Belum ada event terjadwal untuk {{ activeScheduleTabLabel }}.
+                </p>
+                <p class="mt-1 text-xs text-slate-500">
+                  Coba cek rentang waktu lain atau lihat seluruh agenda event yang tersedia.
+                </p>
+                <button
+                  type="button"
+                  @click="scheduleTab = 'all'"
+                  class="mt-3 rounded-full border border-black bg-[#72a5e4] px-4 py-1.5 text-xs font-bold text-black shadow-[2px_2px_0_#000] hover:bg-white transition-colors cursor-pointer"
+                >
+                  Lihat Semua Jadwal
+                </button>
               </div>
             </div>
           </div>
