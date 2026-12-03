@@ -1,9 +1,9 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { formatCurrency, formatDateTime, safeHttpUrl } from '@/utils/formatters'
-import { CheckCircle2, XCircle, Sliders, Tag, Layers, Receipt } from 'lucide-vue-next'
+import { CheckCircle2, XCircle, Sliders, Tag, Layers, Receipt, Percent } from 'lucide-vue-next'
 
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
@@ -16,10 +16,25 @@ const overview = ref({
   transactions: [],
   subscriptions: [],
   audit_logs: [],
-  stats: { total_paid_revenue_idr: 0, paid_transactions_count: 0, waiting_verification_count: 0 }
+  platform_fee_config: { ticketing_admin_fee_percent: 5 },
+  stats: {
+    total_paid_revenue_idr: 0,
+    paid_transactions_count: 0,
+    waiting_verification_count: 0,
+    total_platform_fee_idr: 0,
+    paid_ticket_orders_count: 0
+  }
 })
 const loading = ref(true)
 const savingPlan = ref('')
+const feePercentInput = ref(5)
+const savingFee = ref(false)
+const feePresets = [0, 2.5, 3, 5, 7.5, 10]
+
+const simulatedFeeAmount = computed(() => {
+  const pct = Math.min(50, Math.max(0, Number(feePercentInput.value || 0)))
+  return Math.round((100000 * pct) / 100)
+})
 
 const newPromo = reactive({
   code: '',
@@ -44,11 +59,34 @@ async function loadOverview() {
   loading.value = true
   try {
     const res = await store.fetchAdminPricingOverview()
-    if (res) overview.value = res
+    if (res) {
+      overview.value = res
+      if (res.platform_fee_config?.ticketing_admin_fee_percent !== undefined) {
+        feePercentInput.value = Number(res.platform_fee_config.ticketing_admin_fee_percent)
+      }
+    }
   } catch (err) {
     toast.error(err?.message || 'Gagal memuat konsol pricing admin.')
   } finally {
     loading.value = false
+  }
+}
+
+async function savePlatformFee() {
+  const pct = Number(feePercentInput.value)
+  if (!Number.isFinite(pct) || pct < 0 || pct > 50) {
+    toast.error('Persentase biaya admin platform harus berada di antara 0% sampai 50%.')
+    return
+  }
+  savingFee.value = true
+  try {
+    const updated = await store.adminUpdatePlatformFee(pct)
+    toast.success(`Biaya admin platform tiketing diubah menjadi ${updated?.ticketing_admin_fee_percent ?? pct}%.`)
+    await loadOverview()
+  } catch (err) {
+    toast.error(err?.message || 'Gagal menyimpan biaya admin platform.')
+  } finally {
+    savingFee.value = false
   }
 }
 
@@ -132,10 +170,15 @@ async function handleCreateBundle() {
     </div>
 
     <!-- Stats Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="rounded-2xl border border-black bg-[#72a5e4] p-5 space-y-1">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-black">TOTAL PENDAPATAN VERIFIED</span>
+        <span class="text-[10px] font-bold uppercase tracking-wider text-black">PENDAPATAN LANGGANAN PAID</span>
         <p class="text-2xl font-black text-black">{{ formatCurrency(overview.stats.total_paid_revenue_idr) }}</p>
+      </div>
+      <div class="rounded-2xl border-2 border-black bg-[#fafaf9] p-5 space-y-1 shadow-[3px_3px_0_#000]">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-black">BIAYA ADMIN TIKET TERKUMPUL</span>
+        <p class="text-2xl font-black text-black">{{ formatCurrency(overview.stats.total_platform_fee_idr || 0) }}</p>
+        <p class="text-[11px] text-slate-600">{{ overview.stats.paid_ticket_orders_count || 0 }} order tiket berbayar</p>
       </div>
       <div class="rounded-2xl border border-black bg-white p-5 space-y-1">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">MENUNGGU VERIFIKASI</span>
@@ -144,6 +187,74 @@ async function handleCreateBundle() {
       <div class="rounded-2xl border border-black bg-white p-5 space-y-1">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">EVENT TERDAFTAR ENTITLEMENT</span>
         <p class="text-2xl font-black text-black">{{ overview.subscriptions.length }} event</p>
+      </div>
+    </div>
+
+    <!-- Ticketing Platform Admin Fee Control -->
+    <div class="rounded-2xl border-2 border-black bg-white p-5 sm:p-6 shadow-[4px_4px_0_#000] grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+      <div class="lg:col-span-7 space-y-2.5">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-black bg-[#72a5e4]">
+            <Percent class="h-4 w-4 text-black" />
+          </span>
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">MONETISASI TIKETING</span>
+            <h2 class="text-base font-black text-black">Biaya Admin Platform Tiketing (%)</h2>
+          </div>
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Biaya admin otomatis ditambahkan pada checkout tiket berbayar (tiket gratis tetap Rp 0) dan dicatat terpisah dari pendapatan bersih Organizer. Pesanan lama tetap menggunakan persentase saat checkout dibuat.
+        </p>
+        <div class="flex flex-wrap items-center gap-1.5 pt-1">
+          <button
+            v-for="preset in feePresets"
+            :key="preset"
+            type="button"
+            @click="feePercentInput = preset"
+            class="rounded-full border border-black px-3 py-1 text-[11px] font-bold cursor-pointer transition-colors"
+            :class="Number(feePercentInput) === preset ? 'bg-[#72a5e4] text-black' : 'bg-[#fafaf9] text-slate-700 hover:bg-slate-100'"
+          >
+            {{ preset === 0 ? '0% (Gratis Fee)' : `${preset}%` }}
+          </button>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 rounded-xl border border-black bg-[#fafaf9] p-4 space-y-3">
+        <div class="flex items-end gap-2.5">
+          <div class="flex-1">
+            <label class="block text-[11px] font-bold text-black mb-1">Persentase Biaya Admin (%)</label>
+            <input
+              v-model.number="feePercentInput"
+              type="number"
+              min="0"
+              max="50"
+              step="0.1"
+              class="w-full rounded-xl border border-black bg-white px-3 py-2 font-mono text-sm font-black text-black"
+            />
+          </div>
+          <button
+            type="button"
+            :disabled="savingFee"
+            @click="savePlatformFee"
+            class="rounded-xl border-2 border-black bg-black px-4 py-2 text-xs font-black text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            {{ savingFee ? 'Menyimpan...' : 'Simpan Fee' }}
+          </button>
+        </div>
+        <div class="rounded-lg border border-black/20 bg-white px-3 py-2 text-[11px] space-y-1">
+          <div class="flex justify-between text-slate-600">
+            <span>Simulasi Tiket Organizer</span>
+            <span class="font-mono font-bold text-black">Rp 100.000</span>
+          </div>
+          <div class="flex justify-between text-slate-600">
+            <span>Biaya Admin Platform ({{ Number(feePercentInput || 0) }}%)</span>
+            <span class="font-mono font-bold text-black">+ {{ formatCurrency(simulatedFeeAmount) }}</span>
+          </div>
+          <div class="flex justify-between border-t border-black/15 pt-1 font-black text-black">
+            <span>Total Dibayar Pembeli</span>
+            <span class="font-mono">{{ formatCurrency(100000 + simulatedFeeAmount) }}</span>
+          </div>
+        </div>
       </div>
     </div>
 

@@ -30,6 +30,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   const eventOrders = ref([])
   const eventActivityLogs = ref([])
   const eventReport = ref(null)
+  const ticketingAdminFeePercent = ref(5)
 
   const loading = ref(false)
   const apiConnected = ref(false)
@@ -106,6 +107,9 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
         api.get('/marketplace/organizers'),
         api.get('/marketplace/categories')
       ])
+      if (evtsRes?.meta?.platform_fee_percent !== undefined) {
+        ticketingAdminFeePercent.value = Number(evtsRes.meta.platform_fee_percent)
+      }
       if (Array.isArray(evtsRes?.data)) {
         // Merge published marketplace events without wiping organizer drafts if logged in
         const drafts = events.value.filter(
@@ -132,6 +136,9 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     if (!slugOrId) return null
     const res = await api.get(`/marketplace/events/${slugOrId}`)
     if (res?.data) {
+      if (res.data.platform_fee_percent !== undefined) {
+        ticketingAdminFeePercent.value = Number(res.data.platform_fee_percent)
+      }
       upsertListItem(events, res.data)
       return res.data
     }
@@ -513,6 +520,9 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   async function updateEventProfile(eventId, payload) {
     const res = await api.patch(`/events/${eventId}`, payload)
     if (res?.data) {
+      if (res.data.platform_fee_percent !== undefined) {
+        ticketingAdminFeePercent.value = Number(res.data.platform_fee_percent)
+      }
       upsertListItem(events, res.data)
       return res.data
     }
@@ -1036,6 +1046,9 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   // ---------------- TERRA PRICING, ENTITLEMENTS & BILLING ----------------
   async function fetchPricingCatalog() {
     const res = await api.get('/pricing/catalog')
+    if (res?.data?.ticketing_admin_fee_percent !== undefined) {
+      ticketingAdminFeePercent.value = Number(res.data.ticketing_admin_fee_percent)
+    }
     return res?.data || null
   }
 
@@ -1100,6 +1113,19 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
 
   async function fetchAdminPricingOverview() {
     const res = await api.get('/admin/pricing/overview')
+    if (res?.data?.platform_fee_config?.ticketing_admin_fee_percent !== undefined) {
+      ticketingAdminFeePercent.value = Number(res.data.platform_fee_config.ticketing_admin_fee_percent)
+    }
+    return res?.data || null
+  }
+
+  async function adminUpdatePlatformFee(percent) {
+    const res = await api.patch('/admin/pricing/platform-fee', {
+      ticketing_admin_fee_percent: Number(percent)
+    })
+    if (res?.data?.ticketing_admin_fee_percent !== undefined) {
+      ticketingAdminFeePercent.value = Number(res.data.ticketing_admin_fee_percent)
+    }
     return res?.data || null
   }
 
@@ -1320,6 +1346,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     eventOrders,
     eventActivityLogs,
     eventReport,
+    ticketingAdminFeePercent,
     loading,
     apiConnected,
     supabaseStatus,
@@ -1419,6 +1446,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     createBillingSnapToken,
     syncBillingPaymentStatus,
     fetchAdminPricingOverview,
+    adminUpdatePlatformFee,
     adminUpdatePricingPlan,
     adminSaveBundle,
     adminSavePromo,

@@ -120,7 +120,12 @@ async function setReportStatus(rep, status) {
             <tr v-for="ord in store.adminOrders" :key="ord.id" class="hover:bg-white">
               <td class="px-5 py-4 font-mono font-bold text-black">{{ ord.order_number }}</td>
               <td class="px-5 py-4 font-semibold text-black">{{ ord.event_title || ord.event_id }}</td>
-              <td class="px-5 py-4">{{ ord.quantity }}x • {{ Number(ord.total) === 0 ? 'Gratis' : formatCurrency(ord.total) }}</td>
+              <td class="px-5 py-4">
+                <div>{{ ord.quantity }}x • {{ Number(ord.total) === 0 ? 'Gratis' : formatCurrency(ord.total) }}</div>
+                <div v-if="Number(ord.platform_fee || 0) > 0" class="text-[10px] text-slate-500">
+                  Tiket: {{ formatCurrency(ord.subtotal) }} • Admin ({{ ord.platform_fee_percent }}%): {{ formatCurrency(ord.platform_fee) }}
+                </div>
+              </td>
               <td class="px-5 py-4">
                 <span class="rounded-full border border-black bg-white px-2.5 py-0.5 text-[10px] font-bold">
                   {{ ord.order_status }} / {{ ord.payment_status }}

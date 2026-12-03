@@ -115,7 +115,10 @@ async function handleSyncGateway(order) {
               <td class="px-5 py-4 font-mono font-bold text-black">{{ ord.order_number }}</td>
               <td class="px-5 py-4">{{ ord.quantity }}x</td>
               <td class="px-5 py-4 font-bold text-black">
-                {{ Number(ord.total) === 0 ? 'Gratis' : formatCurrency(ord.total) }}
+                <div>{{ Number(ord.total) === 0 ? 'Gratis' : formatCurrency(ord.total) }}</div>
+                <div v-if="Number(ord.platform_fee || 0) > 0" class="text-[10px] font-normal text-slate-500">
+                  Tiket: {{ formatCurrency(ord.subtotal) }} • Admin ({{ ord.platform_fee_percent }}%): {{ formatCurrency(ord.platform_fee) }}
+                </div>
               </td>
               <td class="px-5 py-4">
                 <div class="flex flex-wrap gap-1.5">

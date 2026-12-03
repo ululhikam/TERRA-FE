@@ -302,10 +302,22 @@ const schema = z.object({
   phone: z.string().min(8, 'Nomor telepon minimal 8 digit')
 })
 
-const totalAmount = computed(() => {
+const subtotalAmount = computed(() => {
   const price = Number(ticketType.value?.price) || 0
   return price * quantity.value
 })
+
+const platformFeePercent = computed(() => {
+  if (subtotalAmount.value <= 0) return 0
+  return Math.max(0, Number(event.value?.platform_fee_percent ?? store.ticketingAdminFeePercent ?? 0))
+})
+
+const platformFeeAmount = computed(() => {
+  if (subtotalAmount.value <= 0) return 0
+  return Math.round((subtotalAmount.value * platformFeePercent.value) / 100)
+})
+
+const totalAmount = computed(() => subtotalAmount.value + platformFeeAmount.value)
 
 function getTicketQrValue(ticket) {
   return (
@@ -730,7 +742,11 @@ onBeforeUnmount(() => {
               • Status: {{ completedOrder.paymentStatus || completedOrder.orderStatus }} — Kuota tiket telah dikembalikan.
             </span>
             <span v-else-if="completedOrder.orderStatus === 'Pending'">
-              • Total {{ formatCurrency(completedOrder.total) }} • Sinkronisasi status otomatis aktif
+              • Total {{ formatCurrency(completedOrder.total) }}
+              <template v-if="Number(completedOrder.order?.platform_fee || 0) > 0">
+                (Tiket {{ formatCurrency(completedOrder.order.subtotal) }} + Biaya Admin {{ formatCurrency(completedOrder.order.platform_fee) }})
+              </template>
+              • Sinkronisasi status otomatis aktif
             </span>
             <span v-else-if="completedOrder.emailNotification?.recipient">
               • Email QR dikirim ke <strong>{{ completedOrder.emailNotification.recipient }}</strong>
@@ -1127,11 +1143,19 @@ onBeforeUnmount(() => {
             <p class="text-xs text-slate-900">{{ formatDateTime(event.start_at || event.start_date) }}</p>
           </div>
 
-          <div class="py-3 border-y border-black/20 flex items-center justify-between text-xs">
-            <span class="text-slate-900">{{ ticketType?.name || 'Tiket' }} × {{ quantity }}</span>
-            <span class="font-bold text-black">
-              {{ totalAmount > 0 ? formatCurrency(totalAmount) : 'Gratis' }}
-            </span>
+          <div class="py-3 border-y border-black/20 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-900">{{ ticketType?.name || 'Tiket' }} × {{ quantity }}</span>
+              <span class="font-bold text-black">
+                {{ subtotalAmount > 0 ? formatCurrency(subtotalAmount) : 'Gratis' }}
+              </span>
+            </div>
+            <div v-if="subtotalAmount > 0" class="flex items-center justify-between">
+              <span class="text-slate-900">Biaya Admin Platform ({{ platformFeePercent }}%)</span>
+              <span class="font-bold text-black">
+                {{ platformFeeAmount > 0 ? formatCurrency(platformFeeAmount) : 'Rp 0' }}
+              </span>
+            </div>
           </div>
 
           <div class="pt-1 flex items-center justify-between">

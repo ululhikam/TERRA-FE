@@ -554,11 +554,19 @@ async function shareEvent() {
               </div>
             </div>
 
-            <div class="flex items-center justify-between text-xs pt-1 border-t border-black/10">
-              <span class="font-semibold text-slate-600">Subtotal ({{ quantity }} tiket)</span>
-              <span class="font-mono text-base font-extrabold text-black">
-                {{ selectedSubtotal > 0 ? formatCurrency(selectedSubtotal) : 'Gratis' }}
-              </span>
+            <div class="space-y-1 pt-1 border-t border-black/10">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-slate-600">Subtotal ({{ quantity }} tiket)</span>
+                <span class="font-mono text-base font-extrabold text-black">
+                  {{ selectedSubtotal > 0 ? formatCurrency(selectedSubtotal) : 'Gratis' }}
+                </span>
+              </div>
+              <p
+                v-if="selectedSubtotal > 0 && Number(event.platform_fee_percent ?? store.ticketingAdminFeePercent ?? 0) > 0"
+                class="text-[11px] text-slate-500 text-right"
+              >
+                + biaya admin platform {{ event.platform_fee_percent ?? store.ticketingAdminFeePercent }}% saat checkout
+              </p>
             </div>
 
             <button
