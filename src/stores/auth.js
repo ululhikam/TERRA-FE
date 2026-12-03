@@ -35,6 +35,9 @@ export const useAuthStore = defineStore('auth', () => {
   })
 
   function persistSession(nextUser, token) {
+    if (user.value?.id && nextUser?.id && user.value.id !== nextUser.id) {
+      useEventWorkspaceStore().resetWorkspace()
+    }
     user.value = nextUser
     localStorage.setItem('terra_user', JSON.stringify(nextUser))
     if (token) {

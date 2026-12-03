@@ -5,6 +5,7 @@ import { MODULE_CATALOG } from '@/constants/modules'
 
 export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   const organizations = ref([])
+  const marketplaceOrganizers = ref([])
   const events = ref([])
   const categories = ref([])
   const myTickets = ref([])
@@ -116,7 +117,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
         }
       }
       if (Array.isArray(orgsRes?.data)) {
-        organizations.value = orgsRes.data
+        marketplaceOrganizers.value = orgsRes.data
       }
       if (Array.isArray(catsRes?.data)) {
         categories.value = catsRes.data
@@ -1082,7 +1083,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
 
   async function subscribeOrganizerMonthly({ forceNew = false, organizationId = null } = {}) {
     const res = await api.post('/billing/subscribe', {
-      organization_id: organizationId || organizations.value?.[0]?.id || null,
+      organization_id: organizationId || null,
       force_new: forceNew
     })
     return res?.data || null
@@ -1275,6 +1276,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
 
   return {
     organizations,
+    marketplaceOrganizers,
     events,
     categories,
     myTickets,

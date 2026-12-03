@@ -635,12 +635,12 @@ onBeforeUnmount(() => {
 
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
             <!-- Verified Organizers Row -->
-            <div v-if="store.organizations.length" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+            <div v-if="store.marketplaceOrganizers.length" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
               <span class="text-xs font-medium text-slate-500 mr-1 shrink-0">
                 Penyelenggara aktif:
               </span>
               <RouterLink
-                v-for="org in store.organizations.slice(0, 3)"
+                v-for="org in store.marketplaceOrganizers.slice(0, 3)"
                 :key="org.id"
                 :to="`/organizers/${org.slug}`"
                 class="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-black/25 bg-[#fafaf9] px-3 py-1 text-xs font-semibold text-black hover:border-black transition-colors"

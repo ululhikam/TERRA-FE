@@ -47,7 +47,7 @@ watch(
 const organization = computed(
   () =>
     (fetchedOrg.value && fetchedOrg.value.slug === route.params.slug ? fetchedOrg.value : null) ||
-    store.organizations.find((o) => o.slug === route.params.slug) ||
+    store.marketplaceOrganizers.find((o) => o.slug === route.params.slug) ||
     null
 )
 

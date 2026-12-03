@@ -222,7 +222,7 @@ async function loadDiscoveryData() {
       api.get('/marketplace/events', { params: { page: 1, limit: 50, sort: 'upcoming' } }),
       api.get('/marketplace/featured')
     ]
-    if (!store.categories.length || !store.organizations.length) {
+    if (!store.categories.length || !store.marketplaceOrganizers.length) {
       jobs.push(store.fetchMarketplace())
     }
     const [poolRes, featRes] = await Promise.all(jobs)
