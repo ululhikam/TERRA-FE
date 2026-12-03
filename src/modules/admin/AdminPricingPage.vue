@@ -1098,13 +1098,13 @@ async function handleDeleteBundle(bnd) {
       <!-- Filter & Export Bar -->
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black bg-white p-4">
         <div class="flex flex-wrap items-center gap-2.5">
-          <div class="relative">
+          <div class="relative w-full sm:w-auto">
             <Search class="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               v-model="feeSearchQuery"
               type="text"
               placeholder="Cari nama/email pembeli, no. order, atau event..."
-              class="rounded-full border border-black bg-[#fafaf9] pl-8 pr-4 py-1.5 text-xs w-72"
+              class="rounded-full border border-black bg-[#fafaf9] pl-8 pr-4 py-1.5 text-xs w-full sm:w-72"
             />
           </div>
           <select

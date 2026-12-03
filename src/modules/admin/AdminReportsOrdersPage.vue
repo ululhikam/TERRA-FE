@@ -376,13 +376,13 @@ async function handleDeleteOrder(ord) {
     <div v-if="activeTab === 'reports'" class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-          <div class="relative">
+          <div class="relative w-full sm:w-auto">
             <Search class="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               v-model="reportSearch"
               type="text"
               placeholder="Cari alasan / nama event..."
-              class="rounded-full border border-black bg-white pl-8 pr-4 py-1.5 text-xs w-60"
+              class="rounded-full border border-black bg-white pl-8 pr-4 py-1.5 text-xs w-full sm:w-60"
             />
           </div>
           <select v-model="reportStatusFilter" class="rounded-full border border-black bg-white px-3.5 py-1.5 text-xs font-semibold">
@@ -483,13 +483,13 @@ async function handleDeleteOrder(ord) {
     <div v-else class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-          <div class="relative">
+          <div class="relative w-full sm:w-auto">
             <Search class="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               v-model="orderSearch"
               type="text"
               placeholder="Cari no. order / event / pembeli..."
-              class="rounded-full border border-black bg-white pl-8 pr-4 py-1.5 text-xs w-64"
+              class="rounded-full border border-black bg-white pl-8 pr-4 py-1.5 text-xs w-full sm:w-64"
             />
           </div>
           <select v-model="orderStatusFilter" class="rounded-full border border-black bg-white px-3.5 py-1.5 text-xs font-semibold">

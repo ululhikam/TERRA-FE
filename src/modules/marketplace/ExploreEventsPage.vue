@@ -628,7 +628,7 @@ const funEvents = computed(() => {
               v-model="search"
               type="text"
               placeholder="Cari event, artis / guest star, pemateri, atau kota (mis. Jogja)..."
-              class="w-full rounded-full border-[1.5px] border-black bg-white pl-10 pr-24 py-1.5 text-xs sm:text-[13px] text-black placeholder:text-slate-400 focus:border-black focus:bg-white focus:outline-hidden"
+              class="w-full rounded-full border-[1.5px] border-black bg-white pl-10 pr-24 py-2 sm:py-1.5 text-sm sm:text-[13px] text-black placeholder:text-slate-400 focus:border-black focus:bg-white focus:outline-hidden"
             />
             <button
               v-if="search"

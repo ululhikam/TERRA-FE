@@ -1,6 +1,6 @@
 <script setup>
-import { onMounted } from 'vue'
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { onMounted, ref, watch } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import TerraLogo from '@/components/common/TerraLogo.vue'
@@ -12,12 +12,23 @@ import {
   Users,
   Store,
   Bug,
-  LogOut
+  LogOut,
+  Menu,
+  X
 } from 'lucide-vue-next'
 
 const authStore = useAuthStore()
 const store = useEventWorkspaceStore()
+const route = useRoute()
 const router = useRouter()
+const mobileSidebarOpen = ref(false)
+
+watch(
+  () => route.fullPath,
+  () => {
+    mobileSidebarOpen.value = false
+  }
+)
 
 onMounted(() => {
   store.fetchAdminWorkspace().catch(() => {})
@@ -30,17 +41,35 @@ async function handleLogout() {
 </script>
 
 <template>
-  <div class="min-h-screen flex bg-[#fafaf9] bg-grid-paper font-sans text-black selection:bg-[#72a5e4] selection:text-black">
+  <div class="min-h-screen flex bg-[#fafaf9] bg-grid-paper font-sans text-black selection:bg-[#72a5e4] selection:text-black overflow-x-clip">
+    <!-- Mobile Backdrop -->
+    <div
+      v-if="mobileSidebarOpen"
+      @click="mobileSidebarOpen = false"
+      class="fixed inset-0 z-40 bg-black/40 backdrop-blur-xs lg:hidden"
+    />
+
     <!-- Admin Sidebar -->
-    <aside class="w-64 border-r border-black bg-white flex flex-col justify-between shrink-0">
+    <aside
+      :class="mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+      class="fixed inset-y-0 left-0 z-50 w-64 border-r border-black bg-white flex flex-col justify-between shrink-0 transition-transform duration-200 lg:static lg:translate-x-0"
+    >
       <div>
-        <div class="flex h-16 items-center justify-between border-b border-black px-6">
+        <div class="flex h-16 items-center justify-between border-b border-black px-5">
           <RouterLink to="/admin" class="flex flex-col items-start">
             <TerraLogo size="md" />
             <span class="mt-1 rounded-full border border-black bg-black text-white px-2 py-0.2 text-[9px] font-bold uppercase tracking-widest">
               Admin Console
             </span>
           </RouterLink>
+          <button
+            type="button"
+            @click="mobileSidebarOpen = false"
+            class="lg:hidden rounded-lg border border-black/20 p-1 text-black hover:bg-slate-100"
+            aria-label="Tutup menu admin"
+          >
+            <X class="h-4 w-4" />
+          </button>
         </div>
 
         <div class="p-4 space-y-1.5">
@@ -126,20 +155,30 @@ async function handleLogout() {
     </aside>
 
     <!-- Main Viewport -->
-    <div class="flex-1 flex flex-col min-h-screen">
+    <div class="min-w-0 flex-1 flex flex-col min-h-screen overflow-x-clip">
       <!-- Admin Header -->
-      <header class="h-16 border-b border-black bg-[#fafaf9]/95 px-8 flex items-center justify-between">
-        <div class="text-xs font-semibold text-slate-600">
-          TERRA Platform Operations &amp; Moderation
+      <header class="sticky top-0 z-30 h-16 border-b border-black bg-[#fafaf9]/95 backdrop-blur-xs px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            @click="mobileSidebarOpen = true"
+            class="lg:hidden rounded-lg border border-black bg-white p-1.5 text-black shrink-0"
+            aria-label="Buka menu admin"
+          >
+            <Menu class="h-5 w-5" />
+          </button>
+          <span class="text-xs font-semibold text-slate-600 truncate">
+            TERRA Platform Operations &amp; Moderation
+          </span>
         </div>
-        <div class="flex items-center gap-3">
-          <span class="rounded-full border border-black bg-white px-3 py-1 text-xs font-semibold">
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="rounded-full border border-black bg-white px-3 py-1 text-xs font-semibold max-w-[140px] sm:max-w-none truncate">
             Admin: {{ authStore.user?.full_name || 'System Administrator' }}
           </span>
         </div>
       </header>
 
-      <main class="flex-1 p-6 sm:p-8 max-w-7xl w-full mx-auto">
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto min-w-0">
         <RouterView />
       </main>
     </div>

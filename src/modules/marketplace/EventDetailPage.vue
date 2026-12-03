@@ -186,6 +186,10 @@ function proceedCheckout() {
   })
 }
 
+function scrollToTicketBox() {
+  document.getElementById('ticket-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
 async function shareEvent() {
   try {
     await navigator.clipboard.writeText(window.location.href)
@@ -202,7 +206,7 @@ async function shareEvent() {
     <p class="text-xs font-semibold text-slate-600">Memuat detail event...</p>
   </div>
 
-  <div v-else-if="event" class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+  <div v-else-if="event" class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:py-10 space-y-6">
     <!-- Top Breadcrumb & Quick Actions -->
     <div class="flex items-center justify-between gap-3">
       <RouterLink to="/events" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-black transition-colors">
@@ -291,7 +295,7 @@ async function shareEvent() {
             </span>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
             <div
               v-for="sp in (event.speakers || [])"
               :key="sp.id"
@@ -305,14 +309,14 @@ async function shareEvent() {
               />
 
               <span
-                class="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] truncate rounded-full border border-black px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0_#000]"
+                class="absolute left-2.5 top-2.5 sm:left-3 sm:top-3 max-w-[calc(100%-1.25rem)] truncate rounded-full border border-black px-2 sm:px-2.5 py-0.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0_#000]"
                 :class="resolveLineupMeta(event, sp).isGuestStar ? 'bg-[#72a5e4] text-black' : 'bg-white text-black'"
               >
                 {{ resolveLineupMeta(event, sp).displayBadge }}
               </span>
 
-              <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 pb-3.5 pt-10 text-white">
-                <h4 class="text-base font-black leading-tight drop-shadow-sm">{{ sp.name }}</h4>
+              <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-3 pb-3 pt-8 sm:px-4 sm:pb-3.5 sm:pt-10 text-white">
+                <h4 class="text-sm sm:text-base font-black leading-tight drop-shadow-sm">{{ sp.name }}</h4>
                 <p v-if="sp.role_title" class="mt-0.5 text-xs font-medium text-white/85 line-clamp-1">
                   {{ sp.role_title }}
                 </p>
@@ -505,7 +509,7 @@ async function shareEvent() {
         </RouterLink>
 
         <!-- Admission Ticket Stub -->
-        <div class="rounded-2xl border-2 border-black bg-white shadow-[4px_4px_0px_#000] overflow-hidden">
+        <div id="ticket-box" class="scroll-mt-20 rounded-2xl border-2 border-black bg-white shadow-[4px_4px_0px_#000] overflow-hidden">
           <div class="bg-[#72a5e4] border-b border-black px-5 py-3.5 flex items-center justify-between">
             <h3 class="text-sm font-extrabold text-black">Pilih Tiket</h3>
             <span class="font-mono text-[11px] font-bold text-black">
@@ -684,6 +688,27 @@ async function shareEvent() {
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- Sticky Mobile Bottom Ticket CTA -->
+    <div class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t-2 border-black bg-[#fafaf9]/95 backdrop-blur-md px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
+      <div class="mx-auto max-w-6xl flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
+            {{ activeTicket?.name || 'Tiket Acara' }}
+          </p>
+          <p class="font-mono text-base font-black text-black leading-tight">
+            {{ selectedSubtotal > 0 ? formatCurrency(selectedSubtotal) : 'Gratis' }}
+          </p>
+        </div>
+        <button
+          type="button"
+          @click="scrollToTicketBox"
+          class="luxury-pill shrink-0 rounded-full border border-black bg-[#72a5e4] px-5 py-2.5 text-xs font-extrabold text-black shadow-[2px_2px_0_#000] cursor-pointer"
+        >
+          Pilih Tiket
+        </button>
       </div>
     </div>
   </div>
