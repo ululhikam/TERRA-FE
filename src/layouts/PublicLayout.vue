@@ -536,12 +536,12 @@ function scrollToTop() {
             </div>
 
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-[44ch]">
-              Platform terpadu untuk manajemen kepanitiaan 13 modul dan marketplace tiket QR digital dengan validasi anti-duplikasi.
+              Platform terpadu untuk manajemen kepanitiaan dan marketplace tiket QR digital dengan validasi anti-duplikasi.
             </p>
 
             <div class="inline-flex items-center gap-2 rounded-full border border-black/25 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700">
               <span class="h-2 w-2 rounded-full bg-emerald-500 border border-black animate-pulse" />
-              <span>13 modul aktif • Sistem operasional</span>
+              <span>Sistem operasional aktif</span>
             </div>
           </div>
 
@@ -575,7 +575,7 @@ function scrollToTop() {
                   <RouterLink to="/organizer/register" class="hover:text-black hover:underline">Daftar Organizer</RouterLink>
                 </li>
                 <li>
-                  <RouterLink to="/dashboard" class="hover:text-black hover:underline">Ruang Kerja 13 Modul</RouterLink>
+                  <RouterLink to="/dashboard" class="hover:text-black hover:underline">Ruang Kerja Panitia</RouterLink>
                 </li>
                 <li>
                   <RouterLink to="/pricing" class="hover:text-black hover:underline">Skema Harga</RouterLink>

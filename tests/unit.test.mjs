@@ -3,7 +3,14 @@ import assert from 'node:assert/strict'
 import { createPinia, setActivePinia } from 'pinia'
 
 import { MODULE_CATALOG } from '../src/constants/modules.js'
-import { formatDate, formatDateTime, formatCurrency, slugify } from '../src/utils/formatters.js'
+import {
+  formatDate,
+  formatDateTime,
+  formatCurrency,
+  slugify,
+  resolveLineupMeta,
+  buildEventSearchRecommendations
+} from '../src/utils/formatters.js'
 import { useToastStore } from '../src/stores/toast.js'
 import { useConfirmStore } from '../src/stores/confirm.js'
 import {
@@ -271,5 +278,68 @@ describe('ConfirmModal store (confirm & prompt modes)', () => {
     confirmStore.cancel()
     assert.equal(await pCancel, null)
     assert.equal(confirmStore.isOpen, false)
+  })
+})
+
+describe('Lineup category resolver & dynamic search recommendations', () => {
+  it('resolves Guest Star vs Pemateri label automatically from event category', () => {
+    const concertMeta = resolveLineupMeta(
+      { category: 'Musik & Konser', title: 'DEMAFEST 2026' },
+      { name: 'Reality Club', type: 'Pemateri' }
+    )
+    assert.equal(concertMeta.isEntertainment, true)
+    assert.equal(concertMeta.badgeLabel, 'Guest Star')
+    assert.equal(concertMeta.displayBadge, 'GUEST STAR • Musik & Konser')
+    assert.equal(concertMeta.isGuestStar, true)
+
+    const workshopMeta = resolveLineupMeta(
+      { category: 'Teknologi & Startup', title: 'AI Summit' },
+      { name: 'Dr. Budi', type: 'Pemateri' }
+    )
+    assert.equal(workshopMeta.isEntertainment, false)
+    assert.equal(workshopMeta.badgeLabel, 'Pemateri')
+    assert.equal(workshopMeta.displayBadge, 'PEMATERI • Teknologi & Startup')
+    assert.equal(workshopMeta.isGuestStar, false)
+
+    const customRoleMeta = resolveLineupMeta(
+      { category: 'Workshop & Edukasi', title: 'UI/UX Bootcamp' },
+      { name: 'Sari', type: 'Keynote Speaker' }
+    )
+    assert.equal(customRoleMeta.badgeLabel, 'Keynote Speaker')
+  })
+
+  it('builds search recommendations and locations from available published events', () => {
+    const rec = buildEventSearchRecommendations([
+      {
+        title: 'Soundscape Jogja 2026 — Live Concert',
+        category: 'Musik & Konser',
+        location_type: 'offline',
+        location_name: 'Stadion Kridosono, Yogyakarta',
+        publication_status: 'Published',
+        ticket_types: [{ price: 120000 }]
+      },
+      {
+        title: 'AI Builder Meetup',
+        category: 'Teknologi & Startup',
+        location_type: 'online',
+        location_name: 'Zoom',
+        publication_status: 'Published',
+        ticket_types: [{ price: 0 }]
+      },
+      {
+        title: 'Draft Rahasia',
+        category: 'Bisnis & Karir',
+        publication_status: 'Draft',
+        ticket_types: [{ price: 50000 }]
+      }
+    ])
+
+    assert.ok(rec.pills.some((p) => p.label === 'Soundscape Jogja 2026'))
+    assert.ok(rec.pills.some((p) => p.label === 'AI Builder Meetup'))
+    assert.ok(!rec.pills.some((p) => p.label === 'Draft Rahasia'))
+    assert.ok(rec.pills.some((p) => p.label === 'Tiket Gratis'))
+    assert.ok(rec.locations.includes('Yogyakarta'))
+    assert.ok(rec.locations.includes('Online'))
+    assert.ok(rec.placeholder.includes('Soundscape Jogja 2026'))
   })
 })

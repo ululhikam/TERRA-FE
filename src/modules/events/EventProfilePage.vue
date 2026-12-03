@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
-import { slugify } from '@/utils/formatters'
+import { slugify, resolveLineupMeta } from '@/utils/formatters'
 import { Trash2 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -43,7 +43,7 @@ const newGalleryUrl = ref('')
 
 const newSpeaker = reactive({
   name: '',
-  type: 'Pemateri',
+  type: 'Auto',
   role_title: '',
   topic: '',
   avatar_url: ''
@@ -162,10 +162,14 @@ function addSpeaker() {
     toast.error('Nama guest star / pemateri wajib diisi.')
     return
   }
+  const resolvedType =
+    !newSpeaker.type || newSpeaker.type === 'Auto'
+      ? resolveLineupMeta(form).defaultRole
+      : newSpeaker.type
   form.speakers.push({
     id: 'sp-' + Date.now(),
     name: newSpeaker.name.trim(),
-    type: newSpeaker.type,
+    type: resolvedType,
     role_title: newSpeaker.role_title.trim(),
     topic: newSpeaker.topic.trim(),
     avatar_url: newSpeaker.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80'
@@ -174,7 +178,7 @@ function addSpeaker() {
   newSpeaker.role_title = ''
   newSpeaker.topic = ''
   newSpeaker.avatar_url = ''
-  toast.success('Pemateri berhasil ditambahkan.')
+  toast.success(`${resolvedType} berhasil ditambahkan.`)
 }
 
 function removeSpeaker(idx) {
@@ -246,8 +250,8 @@ async function saveChanges() {
       gallery: (form.gallery || []).filter((u) => typeof u === 'string' && u.trim()),
       speakers: (form.speakers || []).map((s) => ({
         ...s,
-        name: (s.name || '').trim() || 'Pemateri',
-        type: s.type || 'Pemateri',
+        name: (s.name || '').trim() || resolveLineupMeta(form).defaultRole,
+        type: s.type || resolveLineupMeta(form).defaultRole,
         role_title: s.role_title || '',
         topic: s.topic || '',
         avatar_url: s.avatar_url || ''
@@ -504,7 +508,7 @@ async function saveChanges() {
           <div class="flex items-center gap-3">
             <img :src="sp.avatar_url" :alt="sp.name" class="h-10 w-10 rounded-lg border border-black object-cover" />
             <div>
-              <span class="text-[9px] font-bold uppercase text-slate-400 block">{{ sp.type }}</span>
+              <span class="text-[9px] font-bold uppercase text-slate-400 block">{{ resolveLineupMeta(form, sp).displayBadge }}</span>
               <h4 class="text-xs font-bold text-black">{{ sp.name }}</h4>
               <p class="text-[10px] text-slate-500">{{ sp.role_title }}</p>
             </div>
@@ -519,16 +523,24 @@ async function saveChanges() {
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs pt-2 items-center">
-        <input v-model="newSpeaker.name" placeholder="Nama Pemateri..." class="rounded-lg border border-black p-2.5 bg-white" />
-        <input v-model="newSpeaker.role_title" placeholder="Jabatan & Perusahaan..." class="rounded-lg border border-black p-2.5 bg-white" />
-        <input v-model="newSpeaker.topic" placeholder="Topik Bahasan..." class="rounded-lg border border-black p-2.5 bg-white" />
+      <div class="grid grid-cols-1 sm:grid-cols-6 gap-3 text-xs pt-2 items-center">
+        <select v-model="newSpeaker.type" class="rounded-lg border border-black p-2.5 bg-white font-semibold">
+          <option value="Auto">Otomatis ({{ resolveLineupMeta(form).defaultRole }})</option>
+          <option value="Guest Star">Guest Star</option>
+          <option value="Pemateri">Pemateri</option>
+          <option value="Keynote Speaker">Keynote Speaker</option>
+          <option value="Moderator">Moderator</option>
+          <option value="Penampil">Penampil</option>
+        </select>
+        <input v-model="newSpeaker.name" :placeholder="`Nama ${resolveLineupMeta(form).defaultRole}...`" class="rounded-lg border border-black p-2.5 bg-white" />
+        <input v-model="newSpeaker.role_title" placeholder="Jabatan / Band / Instansi..." class="rounded-lg border border-black p-2.5 bg-white" />
+        <input v-model="newSpeaker.topic" placeholder="Topik / Sesi..." class="rounded-lg border border-black p-2.5 bg-white" />
         <label class="rounded-lg border border-black p-2.5 bg-white text-center font-semibold cursor-pointer hover:bg-slate-50 truncate">
-          <span>{{ uploadingField === 'speaker_avatar' ? 'Mengunggah...' : newSpeaker.avatar_url ? '✓ Foto Siap' : '↑ Foto Pemateri' }}</span>
+          <span>{{ uploadingField === 'speaker_avatar' ? 'Mengunggah...' : newSpeaker.avatar_url ? '✓ Foto Siap' : '↑ Foto' }}</span>
           <input type="file" accept="image/*" class="hidden" :disabled="Boolean(uploadingField)" @change="handleSpeakerAvatarUpload" />
         </label>
         <button @click="addSpeaker" type="button" class="rounded-full bg-black text-white font-bold py-2.5">
-          + Tambah Pemateri
+          + Tambah {{ resolveLineupMeta(form).defaultRole }}
         </button>
       </div>
     </div>

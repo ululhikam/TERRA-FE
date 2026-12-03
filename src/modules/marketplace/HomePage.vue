@@ -2,7 +2,7 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
-import { formatDate, formatCurrency } from '@/utils/formatters'
+import { formatDate, formatCurrency, buildEventSearchRecommendations } from '@/utils/formatters'
 import { updatePageSeo, buildCanonicalUrl } from '@/utils/seo'
 import BubbleGraffiti from '@/components/common/BubbleGraffiti.vue'
 import {
@@ -33,6 +33,10 @@ const categories = computed(() => [
 
 const publishedEvents = computed(() =>
   store.events.filter((e) => e.publication_status === 'Published')
+)
+
+const searchRecommendations = computed(() =>
+  buildEventSearchRecommendations(publishedEvents.value)
 )
 
 const featuredEvent = computed(() => publishedEvents.value[0] || store.events[0])
@@ -131,7 +135,7 @@ const roleFlows = {
       {
         num: '01',
         title: 'Aktifkan Modul Acara',
-        desc: 'Pilih dari 13 modul: Timeline WBS, Kanban, RBAC Tim, hingga keuangan RAB.'
+        desc: 'Kelola Timeline WBS, Kanban, RBAC Tim, hingga keuangan RAB dalam satu studio.'
       },
       {
         num: '02',
@@ -241,7 +245,7 @@ onBeforeUnmount(() => {
               Satu platform untuk tiket acara &amp; operasional kepanitiaan.
             </h1>
             <p class="max-w-xl mx-auto text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Temukan konser, festival kampus, dan workshop resmi dengan e-ticket QR &amp; PDF instan, terhubung langsung dengan 13 modul studio panitia.
+              Temukan konser, festival kampus, dan workshop resmi dengan e-ticket QR &amp; PDF instan, terhubung langsung dengan studio manajemen panitia.
             </p>
           </div>
 
@@ -254,7 +258,7 @@ onBeforeUnmount(() => {
             <input
               v-model="searchQuery"
               type="text"
-              placeholder="Cari konser, DEMAFEST, workshop..."
+              :placeholder="searchRecommendations.placeholder"
               class="w-full min-w-0 bg-transparent px-1 py-1.5 text-xs sm:text-sm text-black placeholder:text-slate-400 focus:outline-hidden"
             />
             <button
@@ -276,11 +280,9 @@ onBeforeUnmount(() => {
                   class="terra-select bg-transparent text-xs font-semibold text-slate-700 focus:outline-hidden appearance-none pr-5 cursor-pointer"
                 >
                   <option value="">Semua Lokasi</option>
-                  <option value="Yogyakarta">Yogyakarta</option>
-                  <option value="Jakarta">Jakarta</option>
-                  <option value="Bandung">Bandung</option>
-                  <option value="Bali">Bali</option>
-                  <option value="Online">Online</option>
+                  <option v-for="loc in searchRecommendations.locations" :key="loc" :value="loc">
+                    {{ loc }}
+                  </option>
                 </select>
                 <ChevronDown class="pointer-events-none absolute right-0.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
               </div>
@@ -294,16 +296,10 @@ onBeforeUnmount(() => {
             </button>
           </form>
 
-          <!-- Clean Quick-Filter Pills -->
+          <!-- Clean Quick-Filter Pills (Synced with Available Events) -->
           <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px]">
             <button
-              v-for="tag in [
-                { label: 'DEMAFEST', query: 'DEMAFEST' },
-                { label: 'Tech Summit', query: 'Tech Summit' },
-                { label: 'Konser', query: 'Konser' },
-                { label: 'Workshop', query: 'Workshop' },
-                { label: 'Tiket Gratis', query: 'Gratis' }
-              ]"
+              v-for="tag in searchRecommendations.pills"
               :key="tag.label"
               type="button"
               @click="quickSearch(tag.query)"
@@ -328,7 +324,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="flex items-center sm:justify-end gap-2">
             <Layers class="h-4 w-4 shrink-0" />
-            <span>13 modul ruang kerja panitia</span>
+            <span>Ruang kerja panitia terpadu</span>
           </div>
         </div>
       </div>
@@ -514,7 +510,7 @@ onBeforeUnmount(() => {
               Ekosistem terpadu tiket &amp; ruang kerja panitia
             </h2>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Menggantikan spreadsheet terpisah dan form manual dengan 13 modul operasional yang terhubung langsung ke penjualan tiket publik.
+              Menggantikan spreadsheet terpisah dan form manual dengan sistem operasional terpadu yang terhubung langsung ke penjualan tiket publik.
             </p>
           </div>
           <RouterLink
@@ -527,11 +523,11 @@ onBeforeUnmount(() => {
 
         <!-- 12-Column Bento Grid -->
         <div class="reveal-section grid grid-cols-1 md:grid-cols-12 gap-5">
-          <!-- Cols 1-7: Dark Studio Card Grouping 13 Modular Engines by Phase -->
+          <!-- Cols 1-7: Dark Studio Card Grouping Modular Engines by Phase -->
           <div class="md:col-span-7 rounded-2xl border-2 border-black bg-black text-white p-6 sm:p-8 flex flex-col justify-between space-y-6">
             <div class="space-y-2">
               <span class="inline-block rounded-full border border-white/25 px-3 py-0.5 text-[11px] font-semibold text-[#72a5e4]">
-                13 Modul Kepanitiaan
+                Studio Kepanitiaan Terpadu
               </span>
               <h3 class="text-xl sm:text-2xl font-bold leading-snug">
                 Aktifkan fitur sesuai skala acara

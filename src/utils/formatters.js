@@ -61,3 +61,112 @@ export function sanitizeRedirectPath(path, fallback = '/') {
   }
   return trimmed
 }
+
+const ENTERTAINMENT_CATEGORY_REGEX =
+  /\b(musik|konser|festival|hiburan|pensi|live\s*music|gig|band|dj|party|show|showcase|pentas|bazar|bazaar|ekspo|expo|olahraga|turnamen|esports)\b/i
+
+export function resolveLineupMeta(event, speaker = null) {
+  const categoryLabel = String(event?.category || event?.category_name || '').trim()
+  const haystack = `${categoryLabel} ${event?.title || ''}`.toLowerCase()
+  const isEntertainment = ENTERTAINMENT_CATEGORY_REGEX.test(haystack)
+
+  const defaultRole = isEntertainment ? 'Guest Star' : 'Pemateri'
+  const sectionTitle = categoryLabel
+    ? `${isEntertainment ? 'Guest Star & Penampil' : 'Pemateri & Pembicara'} • ${categoryLabel}`
+    : isEntertainment
+      ? 'Guest Star & Penampil'
+      : 'Pemateri & Pembicara'
+
+  const rawType = String(speaker?.type || '').trim()
+  let badgeLabel = defaultRole
+  if (rawType && !/^(auto|otomatis)$/i.test(rawType)) {
+    if (/^pemateri$/i.test(rawType) && isEntertainment) {
+      badgeLabel = 'Guest Star'
+    } else {
+      badgeLabel = rawType
+    }
+  }
+
+  const isGuestStar =
+    badgeLabel.toLowerCase().includes('guest') ||
+    badgeLabel.toLowerCase().includes('penampil') ||
+    (isEntertainment && !/moderator|mc|pemateri|speaker/i.test(badgeLabel))
+
+  return {
+    categoryLabel,
+    isEntertainment,
+    defaultRole,
+    sectionTitle,
+    badgeLabel,
+    displayBadge: categoryLabel ? `${badgeLabel.toUpperCase()} • ${categoryLabel}` : badgeLabel.toUpperCase(),
+    isGuestStar
+  }
+}
+
+export function buildEventSearchRecommendations(events = []) {
+  const list = Array.isArray(events) ? events : []
+  const available = list.filter((e) => !e?.deleted_at && (!e?.publication_status || e.publication_status === 'Published'))
+  const source = available.length ? available : list
+
+  const pills = []
+  const seen = new Set()
+  const pushPill = (label, query) => {
+    const cleanLabel = String(label || '').trim()
+    const cleanQuery = String(query || cleanLabel).trim()
+    if (!cleanLabel || seen.has(cleanLabel.toLowerCase())) return
+    seen.add(cleanLabel.toLowerCase())
+    pills.push({ label: cleanLabel, query: cleanQuery })
+  }
+
+  const sampleTitles = []
+  source.slice(0, 3).forEach((evt) => {
+    const rawTitle = String(evt?.title || '').trim()
+    if (!rawTitle) return
+    const shortTitle = rawTitle.split(/\s*[—–|:]\s*/)[0].trim()
+    const label = shortTitle.length > 26 ? `${shortTitle.slice(0, 24).trim()}…` : shortTitle
+    sampleTitles.push(label)
+    pushPill(label, shortTitle)
+  })
+
+  source.forEach((evt) => {
+    if (pills.length >= 4) return
+    const cat = String(evt?.category || evt?.category_name || '').trim()
+    if (cat) pushPill(cat, cat)
+  })
+
+  const hasFreeEvent = source.some((evt) => {
+    const types = Array.isArray(evt?.ticket_types) ? evt.ticket_types : []
+    return !types.length || types.some((t) => Number(t?.price) === 0)
+  })
+  if (hasFreeEvent && pills.length < 5) {
+    pushPill('Tiket Gratis', 'Gratis')
+  }
+
+  if (!pills.length) {
+    pushPill('Konser', 'Konser')
+    pushPill('Workshop', 'Workshop')
+    pushPill('Seminar', 'Seminar')
+  }
+
+  const locationSet = new Set()
+  source.forEach((evt) => {
+    if (['online', 'hybrid'].includes(evt?.location_type)) {
+      locationSet.add('Online')
+    }
+    const rawLoc = String(evt?.location_name || '').trim()
+    if (rawLoc && !/^online$/i.test(rawLoc)) {
+      const cityPart = rawLoc.includes(',') ? rawLoc.split(',').pop().trim() : rawLoc
+      if (cityPart && cityPart.length <= 32) locationSet.add(cityPart)
+    }
+  })
+
+  const placeholder = sampleTitles.length
+    ? `Cari ${sampleTitles.slice(0, 2).join(', ')}...`
+    : 'Cari nama acara, kategori, atau lokasi...'
+
+  return {
+    pills: pills.slice(0, 5),
+    placeholder,
+    locations: Array.from(locationSet)
+  }
+}

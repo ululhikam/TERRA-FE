@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useAuthStore } from '@/stores/auth'
-import { formatDateTime, formatCurrency } from '@/utils/formatters'
+import { formatDateTime, formatCurrency, resolveLineupMeta } from '@/utils/formatters'
 import {
   updatePageSeo,
   buildEventJsonLd,
@@ -285,7 +285,7 @@ async function shareEvent() {
         <!-- Guest Star & Pemateri -->
         <div v-if="(event.speakers || []).length" class="space-y-4 pt-3">
           <div class="flex items-center justify-between gap-2">
-            <h2 class="text-lg font-bold text-black font-sans">Guest Star &amp; Pemateri</h2>
+            <h2 class="text-lg font-bold text-black font-sans">{{ resolveLineupMeta(event).sectionTitle }}</h2>
             <span class="rounded-full border border-black bg-[#72a5e4]/25 px-3 py-0.5 text-[11px] font-bold text-black">
               {{ (event.speakers || []).length }} Lineup
             </span>
@@ -305,10 +305,10 @@ async function shareEvent() {
               />
 
               <span
-                class="absolute left-3 top-3 rounded-full border border-black px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0_#000]"
-                :class="String(sp.type || '').toLowerCase().includes('guest') ? 'bg-[#72a5e4] text-black' : 'bg-white text-black'"
+                class="absolute left-3 top-3 max-w-[calc(100%-1.5rem)] truncate rounded-full border border-black px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0_#000]"
+                :class="resolveLineupMeta(event, sp).isGuestStar ? 'bg-[#72a5e4] text-black' : 'bg-white text-black'"
               >
-                {{ sp.type || 'PEMATERI' }}
+                {{ resolveLineupMeta(event, sp).displayBadge }}
               </span>
 
               <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 pb-3.5 pt-10 text-white">
