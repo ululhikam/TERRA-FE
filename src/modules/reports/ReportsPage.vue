@@ -3,7 +3,7 @@ import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
-import { formatCurrency } from '@/utils/formatters'
+import { formatCurrency, sanitizeCsvCell } from '@/utils/formatters'
 import { Download } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -80,7 +80,7 @@ function exportCSV() {
     ['Tiket', 'Harga', 'Terjual', 'Kuota', 'Pendapatan'],
     ...ticketBreakdown.value.map((t) => [t.name, t.price, t.sold_quantity, t.quantity, t.revenue])
   ]
-  const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
+  const csv = rows.map((r) => r.map((v) => sanitizeCsvCell(v)).join(',')).join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')

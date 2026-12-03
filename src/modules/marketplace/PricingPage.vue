@@ -6,7 +6,12 @@ import { useAuthStore } from '@/stores/auth'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
-import { openMidtransSnap } from '@/utils/midtrans'
+import {
+  openMidtransSnap,
+  classifyMidtransError,
+  describeMidtransActionError,
+  isMidtransCancelFailurePayload
+} from '@/utils/midtrans'
 import { updatePageSeo, buildBreadcrumbJsonLd, SITE_URL } from '@/utils/seo'
 import { CheckCircle2, Crown, CreditCard, RefreshCw, ShieldCheck, ArrowRight, Repeat } from 'lucide-vue-next'
 
@@ -38,6 +43,21 @@ const payingSnap = ref(false)
 const switchingMethod = ref(false)
 const syncingSnap = ref(false)
 const activeInvoice = ref(null)
+
+const RETRYABLE_BILLING_STATUSES = ['Pending', 'Expired']
+const FINAL_BILLING_STATUSES = ['Refunded', 'Rejected', 'Cancelled', 'Denied', 'Failed', 'Chargeback', 'Disputed']
+
+function isRetryableBillingStatus(status) {
+  return RETRYABLE_BILLING_STATUSES.includes(status)
+}
+
+function isFinalBillingStatus(status) {
+  return FINAL_BILLING_STATUSES.includes(status)
+}
+
+function canRetryBillingPayment(tx) {
+  return Boolean(tx?.id) && isRetryableBillingStatus(tx.status) && Number(tx.final_amount_idr || 0) > 0
+}
 
 watch(
   plan,
@@ -83,7 +103,7 @@ onMounted(async () => {
     if (authStore.isOrganizer) {
       await authStore.fetchCurrentUser().catch(() => {})
       const hist = await workspace.fetchOrganizerBillingHistory().catch(() => null)
-      const pendingTx = (hist?.transactions || []).find((t) => t.status === 'Pending')
+      const pendingTx = (hist?.transactions || []).find((t) => canRetryBillingPayment(t))
       if (pendingTx) {
         activeInvoice.value = pendingTx
         await syncInvoiceStatus({ silent: true })
@@ -97,8 +117,21 @@ onMounted(async () => {
 const subscription = computed(() => authStore.user?.subscription || null)
 const isSubscribed = computed(() => Boolean(authStore.hasActiveSubscription))
 
+async function refreshBillingState() {
+  const [hist] = await Promise.all([
+    workspace.fetchOrganizerBillingHistory().catch(() => null),
+    authStore.fetchCurrentUser().catch(() => null)
+  ])
+  if (!hist) return
+  const currentId = activeInvoice.value?.id
+  const current = (hist.transactions || []).find((t) => t.id === currentId)
+  activeInvoice.value =
+    current || (hist.transactions || []).find((t) => canRetryBillingPayment(t)) || null
+}
+
 async function openSnapSession(tx, { forceNew = false, initialPayment = null } = {}) {
   if (!tx?.id) return
+  activeInvoice.value = tx
   if (forceNew) switchingMethod.value = true
   else payingSnap.value = true
 
@@ -108,6 +141,23 @@ async function openSnapSession(tx, { forceNew = false, initialPayment = null } =
         ? initialPayment
         : await workspace.createBillingSnapToken(tx.id, { forceNew })
 
+    if (forceNew && isMidtransCancelFailurePayload(session)) {
+      toast.error('Sesi pembayaran sebelumnya gagal dibatalkan di Midtrans. Status invoice disegarkan; silakan coba lagi.')
+      await refreshBillingState()
+      return
+    }
+    if (session?.already_settled || session?.payment_state === 'settled') {
+      await syncInvoiceStatus({ expectSettled: true })
+      return
+    }
+    if (session?.transaction && isFinalBillingStatus(session.transaction.status)) {
+      activeInvoice.value = session.transaction
+      toast.warning(
+        `Invoice berstatus ${session.transaction.status} dan bersifat final. Pembayaran tidak dapat dilanjutkan.`
+      )
+      await refreshBillingState()
+      return
+    }
     if (!session?.snap_token) {
       toast.error('Token pembayaran Midtrans belum tersedia.')
       return
@@ -119,11 +169,18 @@ async function openSnapSession(tx, { forceNew = false, initialPayment = null } =
     })
     await syncInvoiceStatus({
       silent: snapRes.status === 'closed',
-      midtransOrderId: snapRes?.result?.order_id || session.midtrans_order_id || '',
       expectSettled: snapRes.status === 'success'
     })
   } catch (err) {
-    toast.error(err?.message || 'Gagal membuka jendela Midtrans Snap.')
+    const kind = classifyMidtransError(err)
+    if (kind === 'settled') {
+      await syncInvoiceStatus({ expectSettled: true })
+      return
+    }
+    if (forceNew || kind === 'gateway_unavailable' || kind === 'cancel_failed') {
+      await refreshBillingState()
+    }
+    toast.error(describeMidtransActionError(err, 'Gagal membuka jendela Midtrans Snap.'))
   } finally {
     payingSnap.value = false
     switchingMethod.value = false
@@ -141,6 +198,13 @@ async function handleSubscribe() {
       toast.success('Langganan TERRA Studio Anda sudah aktif!')
       return
     }
+    if (isFinalBillingStatus(res?.transaction?.status)) {
+      await authStore.fetchCurrentUser().catch(() => {})
+      toast.warning(
+        `Invoice berstatus ${res.transaction.status} dan bersifat final. Silakan buat invoice baru untuk berlangganan.`
+      )
+      return
+    }
     if (res?.transaction?.id) {
       await openSnapSession(res.transaction, { initialPayment: res.payment })
     }
@@ -151,9 +215,10 @@ async function handleSubscribe() {
   }
 }
 
-async function syncInvoiceStatus({ silent = false, midtransOrderId = '', expectSettled = false } = {}) {
+async function syncInvoiceStatus({ silent = false, expectSettled = false } = {}) {
   if (!activeInvoice.value?.id) return
   syncingSnap.value = true
+  const priorStatus = activeInvoice.value.status
   try {
     const maxAttempts = expectSettled ? 3 : 1
     let res = null
@@ -161,18 +226,34 @@ async function syncInvoiceStatus({ silent = false, midtransOrderId = '', expectS
       if (attempt > 0) {
         await new Promise((r) => setTimeout(r, attempt === 1 ? 1500 : 2000))
       }
-      res = await workspace.syncBillingPaymentStatus(
-        activeInvoice.value.id,
-        midtransOrderId
-      )
+      res = await workspace.syncBillingPaymentStatus(activeInvoice.value.id)
       if (res?.transaction) activeInvoice.value = res.transaction
-      if (res?.transaction?.status === 'Paid' || res?.subscription?.is_active) break
+      const status = res?.transaction?.status
+      if (status === 'Paid' || isFinalBillingStatus(status) || status === 'Expired') break
     }
-    if (res?.transaction?.status === 'Paid' || res?.subscription?.is_active) {
+    const status = res?.transaction?.status
+    const statusChanged = Boolean(status && status !== priorStatus)
+    if (!silent || statusChanged || status === 'Paid' || isFinalBillingStatus(status)) {
       await authStore.fetchCurrentUser().catch(() => {})
+    }
+    const gatewaySettled =
+      res?.payment_state === 'settled' || res?.already_settled === true
+    if (status === 'Paid') {
       toast.success('Pembayaran berhasil! Seluruh fitur TERRA Studio kini aktif 30 hari.')
+    } else if (isFinalBillingStatus(status)) {
+      toast.warning(
+        `Invoice berstatus ${status} dan bersifat final. Pembayaran tidak dapat dilanjutkan; status langganan sudah disegarkan.`
+      )
+    } else if (gatewaySettled) {
+      toast.warning(
+        'Pembayaran terdeteksi, tetapi status invoice belum aktif. Status akan ditinjau; jangan melakukan pembayaran ulang.'
+      )
+    } else if (status === 'Expired') {
+      if (!silent || statusChanged) {
+        toast.info('Invoice telah kedaluwarsa. Anda dapat mencoba metode pembayaran baru.')
+      }
     } else if (!silent) {
-      toast.info(`Status invoice: ${res?.transaction?.status || 'Pending'}.`)
+      toast.info(`Status invoice: ${status || 'Pending'}.`)
     }
   } catch (err) {
     if (!silent) toast.error(err?.message || 'Gagal memeriksa status pembayaran.')
@@ -289,7 +370,7 @@ async function syncInvoiceStatus({ silent = false, midtransOrderId = '', expectS
 
             <!-- Active Pending Invoice Actions + Instant Payment Method Switch -->
             <div
-              v-if="activeInvoice && activeInvoice.status === 'Pending'"
+              v-if="canRetryBillingPayment(activeInvoice)"
               class="rounded-xl border border-black bg-white p-3.5 space-y-2.5 text-xs"
             >
               <div class="flex items-center justify-between">

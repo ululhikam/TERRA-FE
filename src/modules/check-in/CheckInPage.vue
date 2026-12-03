@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
+import { sanitizeCsvCell } from '@/utils/formatters'
 import { createCameraQrScanner, scanTicketQrFromFile, parseScannedQrPayload } from '@/utils/qrCode'
 import {
   Scan,
@@ -342,7 +343,7 @@ function exportCheckinsCsv() {
     ])
   ]
   const csv = rows
-    .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+    .map((r) => r.map((v) => sanitizeCsvCell(v)).join(','))
     .join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

@@ -4,6 +4,7 @@ import { useRouter, useRoute, RouterLink } from 'vue-router'
 import { z } from 'zod'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import { sanitizeRedirectPath } from '@/utils/formatters'
 import BubbleGraffiti from '@/components/common/BubbleGraffiti.vue'
 import TerraLogo from '@/components/common/TerraLogo.vue'
 import { Mail, Lock, ArrowLeft } from 'lucide-vue-next'
@@ -25,7 +26,7 @@ onMounted(() => {
 })
 
 function handleGoogleOrganizerLogin() {
-  const redirect = route.query.redirect ? String(route.query.redirect) : '/dashboard/billing'
+  const redirect = sanitizeRedirectPath(route.query.redirect, '/dashboard/billing')
   authStore.startGoogleAuth(redirect, { role: 'organizer' })
 }
 
@@ -54,7 +55,7 @@ async function handleSubmit() {
       router.push('/dashboard/billing')
       return
     }
-    const redirect = route.query.redirect || '/dashboard'
+    const redirect = sanitizeRedirectPath(route.query.redirect, '/dashboard')
     router.push(redirect)
   } catch (err) {
     if (err?.code === 'EMAIL_NOT_VERIFIED' && err?.details?.[0]?.otp_session_token) {

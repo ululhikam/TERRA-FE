@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import { sanitizeRedirectPath } from '@/utils/formatters'
 import TerraLogo from '@/components/common/TerraLogo.vue'
 
 const route = useRoute()
@@ -22,10 +23,7 @@ onMounted(async () => {
   }
 
   const token = route.query.token ? String(route.query.token) : ''
-  const nextPath =
-    typeof route.query.next === 'string' && route.query.next.startsWith('/')
-      ? route.query.next
-      : '/my-tickets'
+  const nextPath = sanitizeRedirectPath(route.query.next, '/my-tickets')
 
   if (!token) {
     status.value = 'error'

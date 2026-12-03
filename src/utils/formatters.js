@@ -38,3 +38,26 @@ export function slugify(text) {
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
 }
+
+export function sanitizeCsvCell(val) {
+  let str = String(val ?? '')
+  if (/^[=+\-@\t\r]/.test(str) && !/^-\d+(\.\d+)?$/.test(str)) {
+    str = `'${str}`
+  }
+  return `"${str.replace(/"/g, '""')}"`
+}
+
+export function safeHttpUrl(url) {
+  const raw = String(url ?? '').trim()
+  if (!raw) return ''
+  return /^https?:\/\//i.test(raw) ? raw : ''
+}
+
+export function sanitizeRedirectPath(path, fallback = '/') {
+  if (typeof path !== 'string') return fallback
+  const trimmed = path.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return fallback
+  }
+  return trimmed
+}

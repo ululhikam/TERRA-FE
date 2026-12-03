@@ -43,6 +43,32 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     activeEventId.value = eventId
   }
 
+  function resetWorkspace() {
+    organizations.value = []
+    events.value = []
+    myTickets.value = []
+    myOrders.value = []
+    participants.value = []
+    tasks.value = []
+    finance.value = { budget: 0, incomes: [], expenses: [] }
+    vendors.value = []
+    sponsors.value = []
+    documents.value = []
+    surveys.value = []
+    teamMembers.value = []
+    checkinLogs.value = []
+    adminDashboard.value = null
+    adminUsers.value = []
+    adminVerifications.value = []
+    adminReports.value = []
+    adminOrders.value = []
+    notifications.value = []
+    eventOrders.value = []
+    eventActivityLogs.value = []
+    eventReport.value = null
+    activeEventId.value = ''
+  }
+
   function upsertListItem(listRef, item) {
     if (!item?.id) return
     const idx = listRef.value.findIndex((x) => x.id === item.id)
@@ -250,9 +276,14 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   }
 
   async function cancelMyOrder(orderId) {
-    const res = await api.post(`/orders/${orderId}/cancel`)
-    await Promise.all([fetchMyTickets(), fetchMyOrders()])
-    return res?.data
+    try {
+      const res = await api.post(`/orders/${orderId}/cancel`)
+      return res?.data
+    } finally {
+      // Refresh local order/ticket state even when the gateway/cancel call fails,
+      // so the UI never keeps showing a stale "cancelled" or "pending" state.
+      await Promise.all([fetchMyTickets(), fetchMyOrders()]).catch(() => {})
+    }
   }
 
   async function fetchAdminWorkspace() {
@@ -685,7 +716,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   async function downloadQrPdfFromEndpoint(urlPath, fallbackFilename) {
     const rawBase = api.defaults.baseURL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1'
     const baseUrl = String(rawBase).replace(/\/+$/, '')
-    const token = localStorage.getItem('terra_access_token') || localStorage.getItem('terra_demo_token')
+    const token = localStorage.getItem('terra_access_token')
     let targetUrl = urlPath.startsWith('http') ? urlPath : `${baseUrl}${urlPath}`
     if (urlPath.startsWith('http') && baseUrl.startsWith('http')) {
       try {
@@ -1114,9 +1145,10 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     return res?.data || null
   }
 
-  async function syncOrderPaymentStatus(orderId, midtransOrderId = '') {
-    const payload = midtransOrderId ? { midtrans_order_id: midtransOrderId } : {}
-    const res = await api.post(`/payments/orders/${encodeURIComponent(orderId)}/sync`, payload)
+  // The server resolves the active Midtrans attempt itself. Never send a client-supplied
+  // Midtrans order ID here; any legacy second argument from older callers is ignored.
+  async function syncOrderPaymentStatus(orderId) {
+    const res = await api.post(`/payments/orders/${encodeURIComponent(orderId)}/sync`, {})
     const data = res?.data || null
     if (data?.order) {
       upsertListItem(myOrders, data.order)
@@ -1133,9 +1165,9 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     return res?.data || null
   }
 
-  async function syncBillingPaymentStatus(txId, midtransOrderId = '') {
-    const payload = midtransOrderId ? { midtrans_order_id: midtransOrderId } : {}
-    const res = await api.post(`/payments/billing/${encodeURIComponent(txId)}/sync`, payload)
+  // Server-side active attempt only; legacy second arguments are intentionally ignored.
+  async function syncBillingPaymentStatus(txId) {
+    const res = await api.post(`/payments/billing/${encodeURIComponent(txId)}/sync`, {})
     return res?.data || null
   }
 
@@ -1382,6 +1414,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     fetchNotifications,
     markNotificationRead,
     forgotPassword,
-    resetPassword
+    resetPassword,
+    resetWorkspace
   }
 })

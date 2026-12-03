@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api from '@/services/api'
+import { useEventWorkspaceStore } from './eventWorkspace'
 
 export const useAuthStore = defineStore('auth', () => {
   let initialUser = null
@@ -234,6 +235,7 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('terra_user')
     localStorage.removeItem('terra_access_token')
     localStorage.removeItem('terra_demo_token')
+    useEventWorkspaceStore().resetWorkspace()
   }
 
   return {

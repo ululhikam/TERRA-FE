@@ -2,7 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
-import { formatCurrency, formatDateTime } from '@/utils/formatters'
+import { formatCurrency, formatDateTime, safeHttpUrl } from '@/utils/formatters'
 import { CheckCircle2, XCircle, Sliders, Tag, Layers, Receipt } from 'lucide-vue-next'
 
 const store = useEventWorkspaceStore()
@@ -214,8 +214,8 @@ async function handleCreateBundle() {
                 <span class="font-bold text-black">{{ tx.plan_name }}</span>
                 <div v-if="tx.promo_code" class="text-[10px] font-mono text-emerald-700">Promo: {{ tx.promo_code }}</div>
                 <a
-                  v-if="tx.payment_proof_url"
-                  :href="tx.payment_proof_url"
+                  v-if="safeHttpUrl(tx.payment_proof_url)"
+                  :href="safeHttpUrl(tx.payment_proof_url)"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="text-[10px] font-bold underline text-black block mt-0.5"

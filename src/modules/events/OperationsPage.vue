@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
+import { sanitizeCsvCell } from '@/utils/formatters'
 import { X, Plus, Download, Pencil, Trash2 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -111,7 +112,7 @@ function exportSurveyCsv(srv) {
       JSON.stringify(r.answers || {})
     ])
   ]
-  const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
+  const csv = rows.map((r) => r.map((v) => sanitizeCsvCell(v)).join(',')).join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

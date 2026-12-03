@@ -7,7 +7,12 @@ import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
 import { downloadTicketQrPng, generateTicketQrPayload } from '@/utils/qrCode'
-import { openMidtransSnap } from '@/utils/midtrans'
+import {
+  openMidtransSnap,
+  classifyMidtransError,
+  describeMidtransActionError,
+  isMidtransCancelFailurePayload
+} from '@/utils/midtrans'
 import QrCodeCanvas from '@/components/common/QrCodeCanvas.vue'
 import { CheckCircle2, Download, ArrowRight, Copy, FileText, Mail, X, CreditCard, RefreshCw, Repeat, Trash2, AlertCircle } from 'lucide-vue-next'
 
@@ -20,6 +25,13 @@ const loadingEvent = ref(true)
 const submitting = ref(false)
 const completedOrder = ref(null)
 const showEmailPreview = ref(false)
+const latePaymentNoticeOrderId = ref('')
+
+const LATE_PAYMENT_WARNING =
+  'Pembayaran terdeteksi setelah pesanan dibatalkan/kedaluwarsa. Tiket tidak diaktifkan otomatis; pembayaran perlu ditinjau untuk refund.'
+const SETTLED_ORDER_PAYMENT_STATUSES = ['Paid', 'Verified', 'Not Required']
+const INACTIVE_ORDER_STATUSES = ['Cancelled', 'Expired', 'Denied', 'Refunded']
+const INACTIVE_ORDER_PAYMENT_STATUSES = ['Cancelled', 'Expired', 'Denied', 'Refunded']
 
 const event = computed(() =>
   store.events.find((e) => e.slug === route.params.eventSlug || e.id === route.params.eventSlug) || null
@@ -37,7 +49,69 @@ const existingPendingOrderForEvent = computed(() => {
   )
 })
 
-function mapOrderSyncToCompleted(order, tickets = [], emailStatus = null) {
+function isOrderPaidState(order) {
+  if (!order) return false
+  return (
+    order.order_status === 'Confirmed' ||
+    SETTLED_ORDER_PAYMENT_STATUSES.includes(order.payment_status)
+  )
+}
+
+function isOrderInactiveState(order) {
+  if (!order) return false
+  return (
+    INACTIVE_ORDER_STATUSES.includes(order.order_status) ||
+    INACTIVE_ORDER_PAYMENT_STATUSES.includes(order.payment_status)
+  )
+}
+
+function hasOrderPaymentConflict(payload) {
+  if (!payload) return false
+  const paymentState = String(payload.payment_state || '').toLowerCase()
+  const disputeStatus = String(payload.dispute_status || '').toLowerCase()
+  return Boolean(
+    payload.cancelled_conflict ||
+      payload.cancelledConflict ||
+      payload.late_payment ||
+      payload.latePayment ||
+      payload.payment_conflict ||
+      payload.paymentConflict ||
+      payload.needs_review ||
+      payload.needsReview ||
+      payload.refund_required ||
+      payload.refundRequired ||
+      ['late_payment', 'refund_required', 'disputed', 'dispute'].includes(paymentState) ||
+      (disputeStatus && !['none', 'resolved', 'closed'].includes(disputeStatus))
+  )
+}
+
+function resolveOrderPaymentOutcome(payload) {
+  const order = payload?.order || null
+  const inactive = isOrderInactiveState(order)
+  // A final/cancelled local state always wins over a stale "paid" field so a
+  // refunded or late-paid order can never be reported as a normal success.
+  const paid = !inactive && isOrderPaidState(order)
+  const gatewaySettled =
+    payload?.payment_state === 'settled' || payload?.already_settled === true
+  const conflict = hasOrderPaymentConflict(payload)
+  return {
+    order,
+    paid,
+    inactive,
+    gatewaySettled,
+    // A gateway settlement is only a success when the local order is actually active.
+    needsReview: conflict || (gatewaySettled && !paid)
+  }
+}
+
+function notifyLatePayment(orderId) {
+  const key = String(orderId || '')
+  if (!key || latePaymentNoticeOrderId.value === key) return
+  latePaymentNoticeOrderId.value = key
+  toast.warning(LATE_PAYMENT_WARNING)
+}
+
+function mapOrderSyncToCompleted(order, tickets = [], emailStatus = null, extra = {}) {
   return {
     orderId: order.id,
     orderNumber: order.order_number,
@@ -45,6 +119,8 @@ function mapOrderSyncToCompleted(order, tickets = [], emailStatus = null) {
     quantity: order.quantity,
     orderStatus: order.order_status,
     paymentStatus: order.payment_status,
+    paymentState: extra.paymentState || '',
+    needsReview: Boolean(extra.needsReview),
     order,
     tickets: tickets || [],
     emailStatus: emailStatus || null,
@@ -78,23 +154,30 @@ onMounted(async () => {
         let syncRes = null
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
           if (attempt > 0) await new Promise((r) => setTimeout(r, attempt === 1 ? 1500 : 2000))
-          syncRes = await store.syncOrderPaymentStatus(
-            redirectOrderRef,
-            redirectOrderRef
-          )
-          if (syncRes?.payment_state === 'settled' || syncRes?.order?.order_status === 'Confirmed') break
+          syncRes = await store.syncOrderPaymentStatus(redirectOrderRef)
+          const outcome = resolveOrderPaymentOutcome(syncRes)
+          if (outcome.paid || outcome.inactive || outcome.needsReview) break
         }
+        const outcome = resolveOrderPaymentOutcome(syncRes)
         if (syncRes?.order) {
           completedOrder.value = mapOrderSyncToCompleted(
             syncRes.order,
             syncRes.tickets || [],
-            syncRes.email_status || null
+            syncRes.email_status || null,
+            {
+              paymentState: syncRes.payment_state,
+              needsReview: outcome.needsReview
+            }
           )
-          if (syncRes?.payment_state === 'settled' || syncRes?.order?.order_status === 'Confirmed') {
+          if (outcome.needsReview) {
+            notifyLatePayment(syncRes.order.id)
+          } else if (outcome.paid) {
             toast.success('Pembayaran terkonfirmasi! E-Tiket QR kini aktif dan dikirim ke email Anda.')
-          } else if (syncRes?.order?.order_status === 'Cancelled') {
+          } else if (outcome.inactive) {
             toast.info('Pesanan ini telah dibatalkan atau kedaluwarsa.')
           }
+        } else if (outcome.needsReview) {
+          notifyLatePayment(redirectOrderRef)
         }
       } catch (err) {
         toast.error(err?.message || 'Gagal memuat status pesanan dari pengalihan Midtrans.')
@@ -275,6 +358,7 @@ async function confirmOrder() {
       }
     })
     completedOrder.value = res
+    latePaymentNoticeOrderId.value = ''
     if (res.orderStatus === 'Pending') {
       toast.info(`Pesanan ${res.orderNumber} dibuat. Membuka pembayaran Midtrans...`)
       await launchMidtransPayment(res.payment)
@@ -288,7 +372,7 @@ async function confirmOrder() {
   }
 }
 
-async function syncCompletedOrderStatus({ silent = false, midtransOrderId = '', expectSettled = false } = {}) {
+async function syncCompletedOrderStatus({ silent = false, expectSettled = false } = {}) {
   if (!completedOrder.value?.orderId) return
   syncingPayment.value = true
   try {
@@ -298,26 +382,31 @@ async function syncCompletedOrderStatus({ silent = false, midtransOrderId = '', 
       if (attempt > 0) {
         await new Promise((r) => setTimeout(r, attempt === 1 ? 1500 : 2000))
       }
-      syncRes = await store.syncOrderPaymentStatus(
-        completedOrder.value.orderId,
-        midtransOrderId
-      )
-      if (syncRes?.payment_state === 'settled' || syncRes?.order?.order_status === 'Confirmed') break
+      syncRes = await store.syncOrderPaymentStatus(completedOrder.value.orderId)
+      const outcome = resolveOrderPaymentOutcome(syncRes)
+      if (outcome.paid || outcome.inactive || outcome.needsReview) break
     }
+    const outcome = resolveOrderPaymentOutcome(syncRes)
     if (syncRes?.order) {
       completedOrder.value = {
         ...completedOrder.value,
         orderStatus: syncRes.order.order_status,
         paymentStatus: syncRes.order.payment_status,
+        paymentState: syncRes.payment_state || completedOrder.value.paymentState,
+        needsReview: outcome.needsReview,
         order: syncRes.order,
         tickets: syncRes.tickets?.length ? syncRes.tickets : completedOrder.value.tickets,
         emailStatus: syncRes.email_status || completedOrder.value.emailStatus,
         emailNotification: syncRes.email_status || completedOrder.value.emailNotification
       }
     }
-    if (!silent) {
-      if (syncRes?.payment_state === 'settled' || syncRes?.order?.order_status === 'Confirmed') {
+    if (outcome.needsReview) {
+      notifyLatePayment(syncRes?.order?.id || completedOrder.value.orderId)
+    } else if (!silent) {
+      if (outcome.paid) {
         toast.success('Pembayaran terkonfirmasi! E-Tiket QR kini aktif dan dikirim ke email Anda.')
+      } else if (outcome.inactive) {
+        toast.info('Pesanan ini telah dibatalkan atau kedaluwarsa.')
       } else {
         toast.info('Status pembayaran masih Pending. Selesaikan pembayaran di jendela Midtrans.')
       }
@@ -329,13 +418,15 @@ async function syncCompletedOrderStatus({ silent = false, midtransOrderId = '', 
   }
 }
 
-const isOrderCancelled = computed(() => {
-  if (!completedOrder.value) return false
-  return (
-    completedOrder.value.orderStatus === 'Cancelled' ||
-    ['Expired', 'Cancelled', 'Denied', 'Refunded'].includes(completedOrder.value.paymentStatus)
-  )
-})
+const isOrderCancelled = computed(() =>
+  isOrderInactiveState({
+    order_status: completedOrder.value?.orderStatus,
+    payment_status: completedOrder.value?.paymentStatus
+  })
+)
+
+const paymentNeedsReview = computed(() => Boolean(completedOrder.value?.needsReview))
+const isOrderInactive = computed(() => isOrderCancelled.value || paymentNeedsReview.value)
 
 async function resumeExistingPendingOrder(pendingOrd) {
   if (!pendingOrd?.id) return
@@ -351,7 +442,20 @@ async function handleCancelExistingOrder(orderId) {
     await store.fetchEventPublic(route.params.eventSlug).catch(() => {})
     toast.success('Pesanan lama dibatalkan & kuota dikembalikan.')
   } catch (err) {
-    toast.error(err?.message || 'Gagal membatalkan pesanan lama.')
+    const kind = classifyMidtransError(err)
+    await Promise.all([
+      store.fetchEventPublic(route.params.eventSlug).catch(() => {}),
+      store.fetchMyOrders().catch(() => {})
+    ])
+    if (kind === 'settled') {
+      await store.syncOrderPaymentStatus(orderId).catch(() => null)
+      await store.fetchMyOrders().catch(() => {})
+      toast.warning(
+        'Pembayaran sudah diterima Midtrans sehingga pesanan tidak dibatalkan. Status pesanan disegarkan; pembayaran akan ditinjau.'
+      )
+    } else {
+      toast.error(describeMidtransActionError(err, 'Gagal membatalkan pesanan lama.'))
+    }
   } finally {
     cancellingOrder.value = false
   }
@@ -366,7 +470,14 @@ async function handleCancelPendingOrder() {
     completedOrder.value = null
     toast.success('Pesanan dibatalkan & kuota dikembalikan. Silakan pilih ulang tiket Anda.')
   } catch (err) {
-    toast.error(err?.message || 'Gagal membatalkan pesanan.')
+    const kind = classifyMidtransError(err)
+    if (kind === 'settled') {
+      // A 409/settled response means the payment won: sync and show the real state.
+      await syncCompletedOrderStatus({ expectSettled: true })
+    } else {
+      await syncCompletedOrderStatus({ silent: true })
+      toast.error(describeMidtransActionError(err, 'Gagal membatalkan pesanan.'))
+    }
   } finally {
     cancellingOrder.value = false
   }
@@ -380,17 +491,36 @@ async function launchMidtransPayment(initialPayment = null, { forceNew = false }
       !forceNew && initialPayment?.snap_token
         ? initialPayment
         : await store.createOrderSnapToken(completedOrder.value.orderId, { forceNew })
+    if (forceNew && isMidtransCancelFailurePayload(session)) {
+      toast.error('Sesi pembayaran sebelumnya gagal dibatalkan di Midtrans. Status pesanan disegarkan; silakan coba lagi.')
+      await syncCompletedOrderStatus({ silent: true })
+      return
+    }
+    const outcome = resolveOrderPaymentOutcome(session)
     if (session?.already_settled || session?.payment_state === 'settled') {
       if (session.order) {
         completedOrder.value = mapOrderSyncToCompleted(
           session.order,
           session.tickets || completedOrder.value.tickets,
-          session.email_status || completedOrder.value.emailStatus
+          session.email_status || completedOrder.value.emailStatus,
+          {
+            paymentState: session.payment_state,
+            needsReview: outcome.needsReview
+          }
         )
+        if (outcome.needsReview) {
+          notifyLatePayment(session.order.id)
+        } else {
+          toast.success('Pembayaran terkonfirmasi! E-Tiket QR kini aktif dan dikirim ke email Anda.')
+        }
       } else {
-        await syncCompletedOrderStatus({ silent: true, expectSettled: true })
+        await syncCompletedOrderStatus({ expectSettled: true })
       }
-      toast.success('Pembayaran terkonfirmasi! E-Tiket QR kini aktif dan dikirim ke email Anda.')
+      return
+    }
+    if (outcome.needsReview) {
+      notifyLatePayment(completedOrder.value.orderId)
+      await syncCompletedOrderStatus({ silent: true })
       return
     }
     if (!session?.snap_token) {
@@ -406,15 +536,18 @@ async function launchMidtransPayment(initialPayment = null, { forceNew = false }
     }
     await syncCompletedOrderStatus({
       silent: snapResult.status === 'closed',
-      midtransOrderId: snapResult?.result?.order_id || session.midtrans_order_id || '',
       expectSettled: snapResult.status === 'success'
     })
   } catch (err) {
-    if (err?.code === 'PAYMENT_ALREADY_SETTLED') {
+    const kind = classifyMidtransError(err)
+    if (kind === 'settled') {
       await syncCompletedOrderStatus({ expectSettled: true })
       return
     }
-    toast.error(err?.message || 'Gagal membuka pembayaran Midtrans.')
+    if (forceNew || kind === 'gateway_unavailable' || kind === 'cancel_failed') {
+      await syncCompletedOrderStatus({ silent: true })
+    }
+    toast.error(describeMidtransActionError(err, 'Gagal membuka pembayaran Midtrans.'))
   } finally {
     launchingSnap.value = false
   }
@@ -433,11 +566,13 @@ function stopPendingOrderPolling() {
 
 function handleCheckoutFocusOrVisible() {
   if (typeof document !== 'undefined' && document.hidden) return
+  const order = completedOrder.value
   if (
-    completedOrder.value?.orderId &&
-    Number(completedOrder.value?.total || 0) > 0 &&
-    !['Confirmed', 'Cancelled'].includes(completedOrder.value?.orderStatus) &&
-    !['Paid', 'Verified', 'Not Required'].includes(completedOrder.value?.paymentStatus) &&
+    order?.orderId &&
+    Number(order?.total || 0) > 0 &&
+    !order?.needsReview &&
+    !isOrderInactiveState({ order_status: order?.orderStatus, payment_status: order?.paymentStatus }) &&
+    !isOrderPaidState({ order_status: order?.orderStatus, payment_status: order?.paymentStatus }) &&
     !syncingPayment.value
   ) {
     syncCompletedOrderStatus({ silent: true })
@@ -445,13 +580,19 @@ function handleCheckoutFocusOrVisible() {
 }
 
 watch(
-  () => [completedOrder.value?.orderId, completedOrder.value?.orderStatus, completedOrder.value?.paymentStatus],
+  () => [
+    completedOrder.value?.orderId,
+    completedOrder.value?.orderStatus,
+    completedOrder.value?.paymentStatus,
+    completedOrder.value?.needsReview
+  ],
   ([orderId, orderStatus, paymentStatus]) => {
     const needsSync =
       Boolean(orderId) &&
       Number(completedOrder.value?.total || 0) > 0 &&
-      !['Confirmed', 'Cancelled'].includes(orderStatus) &&
-      !['Paid', 'Verified', 'Not Required'].includes(paymentStatus)
+      !completedOrder.value?.needsReview &&
+      !isOrderInactiveState({ order_status: orderStatus, payment_status: paymentStatus }) &&
+      !isOrderPaidState({ order_status: orderStatus, payment_status: paymentStatus })
 
     if (!needsSync) {
       stopPendingOrderPolling()
@@ -499,7 +640,7 @@ onBeforeUnmount(() => {
         v-reveal
         class="rounded-2xl border-2 border-black p-6 sm:p-8 shadow-[4px_4px_0px_#000] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
         :class="
-          isOrderCancelled
+          isOrderInactive
             ? 'bg-rose-100'
             : completedOrder.orderStatus === 'Pending'
               ? 'bg-amber-200'
@@ -509,7 +650,7 @@ onBeforeUnmount(() => {
         <div class="space-y-1.5">
           <div class="inline-flex items-center gap-2 rounded-full border border-black bg-white px-3 py-1 text-[11px] font-bold text-black">
             <AlertCircle
-              v-if="isOrderCancelled"
+              v-if="isOrderInactive"
               class="h-3.5 w-3.5 text-rose-600"
             />
             <CheckCircle2
@@ -518,25 +659,32 @@ onBeforeUnmount(() => {
               :class="completedOrder.orderStatus === 'Pending' ? 'text-amber-600' : 'text-emerald-600'"
             />
             {{
-              isOrderCancelled
-                ? 'PESANAN DIBATALKAN / KEDALUWARSA'
-                : completedOrder.orderStatus === 'Pending'
-                  ? 'MENUNGGU PEMBAYARAN MIDTRANS'
-                  : 'PEMBELIAN BERHASIL • QR & EMAIL TERKIRIM'
+              paymentNeedsReview
+                ? 'PEMBAYARAN PERLU DITINJAU / REFUND'
+                : isOrderCancelled
+                  ? 'PESANAN DIBATALKAN / KEDALUWARSA'
+                  : completedOrder.orderStatus === 'Pending'
+                    ? 'MENUNGGU PEMBAYARAN MIDTRANS'
+                    : 'PEMBELIAN BERHASIL • QR & EMAIL TERKIRIM'
             }}
           </div>
           <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-black font-sans">
             {{
-              isOrderCancelled
-                ? 'Pesanan Tiket Tidak Aktif'
-                : completedOrder.orderStatus === 'Pending'
-                  ? 'Selesaikan Pembayaran Instan via Midtrans'
-                  : 'Tiket Digital & QR Code Siap Digunakan'
+              paymentNeedsReview
+                ? 'Pembayaran Diterima — Perlu Peninjauan'
+                : isOrderCancelled
+                  ? 'Pesanan Tiket Tidak Aktif'
+                  : completedOrder.orderStatus === 'Pending'
+                    ? 'Selesaikan Pembayaran Instan via Midtrans'
+                    : 'Tiket Digital & QR Code Siap Digunakan'
             }}
           </h1>
           <p class="text-xs text-slate-900">
             Order Ref: <span class="font-mono font-bold">{{ completedOrder.orderNumber }}</span>
-            <span v-if="isOrderCancelled">
+            <span v-if="paymentNeedsReview">
+              • Status: {{ completedOrder.paymentStatus || completedOrder.orderStatus }} — Pembayaran terdeteksi setelah pesanan tidak aktif. Pembayaran perlu ditinjau untuk refund.
+            </span>
+            <span v-else-if="isOrderCancelled">
               • Status: {{ completedOrder.paymentStatus || completedOrder.orderStatus }} — Kuota tiket telah dikembalikan.
             </span>
             <span v-else-if="completedOrder.orderStatus === 'Pending'">
@@ -559,7 +707,7 @@ onBeforeUnmount(() => {
             <ArrowRight class="h-3.5 w-3.5" />
           </button>
           <button
-            v-if="!isOrderCancelled && completedOrder.emailNotification?.preview_url"
+            v-if="!isOrderInactive && completedOrder.emailNotification?.preview_url"
             type="button"
             @click="showEmailPreview = true"
             class="luxury-pill inline-flex items-center gap-1.5 rounded-full border border-black bg-white px-4 py-2.5 text-xs font-bold text-black cursor-pointer"
@@ -568,7 +716,7 @@ onBeforeUnmount(() => {
             <span>Lihat Email QR</span>
           </button>
           <button
-            v-if="!isOrderCancelled && completedOrder.orderId && completedOrder.orderStatus !== 'Pending'"
+            v-if="!isOrderInactive && completedOrder.orderId && completedOrder.orderStatus !== 'Pending'"
             type="button"
             @click="handleDownloadOrderPdf"
             class="luxury-pill inline-flex items-center gap-1.5 rounded-full border border-black bg-white px-4 py-2.5 text-xs font-bold text-black cursor-pointer"
@@ -577,7 +725,7 @@ onBeforeUnmount(() => {
             <span>Unduh PDF QR</span>
           </button>
           <RouterLink
-            v-if="!isOrderCancelled && completedOrder.orderStatus !== 'Pending'"
+            v-if="!isOrderInactive && completedOrder.orderStatus !== 'Pending'"
             to="/my-tickets"
             class="luxury-pill inline-flex items-center justify-center gap-2 rounded-full border border-black bg-black px-5 py-2.5 text-xs font-bold text-white"
           >
@@ -595,7 +743,7 @@ onBeforeUnmount(() => {
 
       <!-- Midtrans Instant Payment Card -->
       <div
-        v-if="!isOrderCancelled && completedOrder.orderStatus === 'Pending'"
+        v-if="!isOrderInactive && completedOrder.orderStatus === 'Pending'"
         class="rounded-2xl border-2 border-black bg-white p-6 space-y-4 shadow-[4px_4px_0px_#000]"
       >
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-black/15 pb-3">
@@ -654,7 +802,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div
-        v-if="!isOrderCancelled && completedOrder.orderStatus !== 'Pending' && completedOrder.tickets?.length"
+        v-if="!isOrderInactive && completedOrder.orderStatus !== 'Pending' && completedOrder.tickets?.length"
         class="grid grid-cols-1 md:grid-cols-2 gap-6"
       >
         <div

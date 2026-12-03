@@ -4,6 +4,7 @@ import { useRouter, useRoute, RouterLink } from 'vue-router'
 import { z } from 'zod'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import { sanitizeRedirectPath } from '@/utils/formatters'
 import BubbleGraffiti from '@/components/common/BubbleGraffiti.vue'
 import TerraLogo from '@/components/common/TerraLogo.vue'
 import { Mail, Lock } from 'lucide-vue-next'
@@ -25,7 +26,7 @@ onMounted(() => {
 })
 
 function handleGoogleLogin() {
-  const redirect = route.query.redirect ? String(route.query.redirect) : '/my-tickets'
+  const redirect = sanitizeRedirectPath(route.query.redirect, '/my-tickets')
   authStore.startGoogleAuth(redirect, { role: 'customer' })
 }
 
@@ -49,7 +50,7 @@ async function handleSubmit() {
       portalRole: 'customer'
     })
     toast.success(`Selamat datang, ${user.full_name}!`)
-    const redirect = route.query.redirect || '/profile'
+    const redirect = sanitizeRedirectPath(route.query.redirect, '/profile')
     router.push(redirect)
   } catch (err) {
     if (err?.code === 'EMAIL_NOT_VERIFIED' && err?.details?.[0]?.otp_session_token) {

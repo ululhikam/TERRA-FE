@@ -6,7 +6,12 @@ import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import api from '@/services/api'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
-import { openMidtransSnap } from '@/utils/midtrans'
+import {
+  openMidtransSnap,
+  classifyMidtransError,
+  describeMidtransActionError,
+  isMidtransCancelFailurePayload
+} from '@/utils/midtrans'
 import {
   Crown,
   Receipt,
@@ -48,10 +53,25 @@ const payingTxId = ref('')
 const switchingTxId = ref('')
 const syncingTxId = ref('')
 
+const RETRYABLE_BILLING_STATUSES = ['Pending', 'Expired']
+const FINAL_BILLING_STATUSES = ['Refunded', 'Rejected', 'Cancelled', 'Denied', 'Failed', 'Chargeback', 'Disputed']
+
+function isRetryableBillingStatus(status) {
+  return RETRYABLE_BILLING_STATUSES.includes(status)
+}
+
+function isFinalBillingStatus(status) {
+  return FINAL_BILLING_STATUSES.includes(status)
+}
+
+function canRetryBillingPayment(tx) {
+  return Boolean(tx?.id) && isRetryableBillingStatus(tx.status) && Number(tx.final_amount_idr || 0) > 0
+}
+
 const isSubscribed = computed(() => Boolean(authStore.hasActiveSubscription))
 const subscription = computed(() => authStore.user?.subscription || null)
-const pendingInvoice = computed(() =>
-  (history.value?.transactions || []).find((t) => t.status === 'Pending' && Number(t.final_amount_idr || 0) > 0) || null
+const pendingInvoice = computed(
+  () => (history.value?.transactions || []).find((t) => canRetryBillingPayment(t)) || null
 )
 
 async function loadAll() {
@@ -74,15 +94,6 @@ async function loadAll() {
         .map((s) => s.trim())
         .filter(Boolean)
         .pop() || ''
-    const rawOrderId = Array.isArray(route.query.order_id)
-      ? route.query.order_id[route.query.order_id.length - 1]
-      : route.query.order_id
-    const redirectOrderId =
-      String(rawOrderId || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .pop() || ''
     const rawTxStatus = Array.isArray(route.query.transaction_status)
       ? route.query.transaction_status[route.query.transaction_status.length - 1]
       : route.query.transaction_status
@@ -94,10 +105,9 @@ async function loadAll() {
         (history.value?.transactions || []).find((t) => t.invoice_number === redirectInvoice || t.id === redirectInvoice)) ||
       pendingInvoice.value
 
-    if (targetTx && targetTx.status === 'Pending' && Number(targetTx.final_amount_idr || 0) > 0) {
+    if (targetTx && canRetryBillingPayment(targetTx)) {
       await handleSyncTx(targetTx.id, {
         silent: !redirectInvoice && !redirectSettled,
-        midtransOrderId: redirectOrderId,
         expectSettled: redirectSettled
       })
     }
@@ -161,6 +171,14 @@ onBeforeUnmount(() => {
   }
 })
 
+async function refreshBillingState() {
+  const [refreshed] = await Promise.all([
+    store.fetchOrganizerBillingHistory().catch(() => null),
+    authStore.fetchCurrentUser().catch(() => null)
+  ])
+  if (refreshed) history.value = refreshed
+}
+
 async function handleSubscribe() {
   subscribing.value = true
   try {
@@ -172,6 +190,13 @@ async function handleSubscribe() {
       await authStore.fetchCurrentUser().catch(() => {})
       await store.fetchOrganizerWorkspace().catch(() => {})
       toast.success('Langganan Anda sudah aktif!')
+      return
+    }
+    if (isFinalBillingStatus(res?.transaction?.status)) {
+      await authStore.fetchCurrentUser().catch(() => {})
+      toast.warning(
+        `Invoice berstatus ${res.transaction.status} dan bersifat final. Silakan buat invoice baru untuk berlangganan.`
+      )
       return
     }
     if (res?.transaction?.id) {
@@ -195,6 +220,22 @@ async function handlePayTx(tx, { forceNew = false, initialPayment = null } = {})
         ? initialPayment
         : await store.createBillingSnapToken(tx.id, { forceNew })
 
+    if (forceNew && isMidtransCancelFailurePayload(session)) {
+      toast.error('Sesi pembayaran sebelumnya gagal dibatalkan di Midtrans. Status invoice disegarkan; silakan coba lagi.')
+      await refreshBillingState()
+      return
+    }
+    if (session?.already_settled || session?.payment_state === 'settled') {
+      await handleSyncTx(tx.id, { expectSettled: true })
+      return
+    }
+    if (session?.transaction && isFinalBillingStatus(session.transaction.status)) {
+      toast.warning(
+        `Invoice berstatus ${session.transaction.status} dan bersifat final. Pembayaran tidak dapat dilanjutkan.`
+      )
+      await refreshBillingState()
+      return
+    }
     if (!session?.snap_token) {
       toast.error('Token pembayaran Midtrans belum tersedia.')
       return
@@ -206,19 +247,27 @@ async function handlePayTx(tx, { forceNew = false, initialPayment = null } = {})
     })
     await handleSyncTx(tx.id, {
       silent: snapRes.status === 'closed',
-      midtransOrderId: snapRes?.result?.order_id || session.midtrans_order_id || '',
       expectSettled: snapRes.status === 'success'
     })
   } catch (err) {
-    toast.error(err?.message || 'Gagal membuka Midtrans Snap.')
+    const kind = classifyMidtransError(err)
+    if (kind === 'settled') {
+      await handleSyncTx(tx.id, { expectSettled: true })
+      return
+    }
+    if (forceNew || kind === 'gateway_unavailable' || kind === 'cancel_failed') {
+      await refreshBillingState()
+    }
+    toast.error(describeMidtransActionError(err, 'Gagal membuka Midtrans Snap.'))
   } finally {
     payingTxId.value = ''
     switchingTxId.value = ''
   }
 }
 
-async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expectSettled = false } = {}) {
+async function handleSyncTx(txId, { silent = false, expectSettled = false } = {}) {
   syncingTxId.value = txId
+  const priorStatus = (history.value.transactions || []).find((t) => t.id === txId)?.status || ''
   try {
     const wasLocked = !authStore.hasActiveSubscription
     const maxAttempts = expectSettled ? 3 : 1
@@ -227,21 +276,40 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
       if (attempt > 0) {
         await new Promise((r) => setTimeout(r, attempt === 1 ? 1500 : 2000))
       }
-      res = await store.syncBillingPaymentStatus(txId, midtransOrderId)
-      if (res?.transaction?.status === 'Paid' || res?.subscription?.is_active) break
+      res = await store.syncBillingPaymentStatus(txId)
+      const status = res?.transaction?.status
+      if (status === 'Paid' || isFinalBillingStatus(status) || status === 'Expired') break
     }
+    const status = res?.transaction?.status
+    const statusChanged = Boolean(status && status !== priorStatus)
     const refreshed = await store.fetchOrganizerBillingHistory().catch(() => null)
     if (refreshed) history.value = refreshed
-
-    if (res?.transaction?.status === 'Paid' || res?.subscription?.is_active) {
+    if (!silent || statusChanged || status === 'Paid' || isFinalBillingStatus(status)) {
       await authStore.fetchCurrentUser().catch(() => {})
+    }
+
+    const gatewaySettled =
+      res?.payment_state === 'settled' || res?.already_settled === true
+    if (status === 'Paid') {
       await store.fetchOrganizerWorkspace().catch(() => {})
       toast.success('Pembayaran berhasil! Seluruh fitur Studio TERRA kini terbuka.')
       if (wasLocked && route.query.locked === '1') {
         router.replace('/dashboard')
       }
+    } else if (isFinalBillingStatus(status)) {
+      toast.warning(
+        `Invoice berstatus ${status} dan bersifat final. Pembayaran tidak dapat dilanjutkan; status langganan sudah disegarkan.`
+      )
+    } else if (gatewaySettled) {
+      toast.warning(
+        'Pembayaran terdeteksi, tetapi status invoice belum aktif. Status akan ditinjau; jangan melakukan pembayaran ulang.'
+      )
+    } else if (status === 'Expired') {
+      if (!silent || statusChanged) {
+        toast.info('Invoice telah kedaluwarsa. Anda dapat mencoba metode pembayaran baru.')
+      }
     } else if (!silent) {
-      toast.info(`Status transaksi: ${res?.transaction?.status || 'Pending'}.`)
+      toast.info(`Status transaksi: ${status || 'Pending'}.`)
     }
   } catch (err) {
     if (!silent) toast.error(err?.message || 'Gagal memeriksa status transaksi.')
@@ -365,8 +433,11 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
           <div v-if="pendingInvoice" class="rounded-xl border border-black bg-white p-3.5 space-y-2.5 text-xs">
             <div class="flex items-center justify-between">
               <span class="font-mono font-bold text-black">{{ pendingInvoice.invoice_number }}</span>
-              <span class="rounded-full border border-black bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold">
-                Pending
+              <span
+                class="rounded-full border border-black px-2.5 py-0.5 text-[10px] font-bold"
+                :class="pendingInvoice.status === 'Expired' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100'"
+              >
+                {{ pendingInvoice.status }}
               </span>
             </div>
             <p class="text-[11px] text-slate-600">
@@ -436,7 +507,7 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
                   :class="
                     tx.status === 'Paid'
                       ? 'bg-[#72a5e4] text-black'
-                      : ['Expired', 'Cancelled', 'Rejected'].includes(tx.status)
+                      : tx.status === 'Expired' || isFinalBillingStatus(tx.status)
                         ? 'bg-rose-100 text-rose-800'
                         : 'bg-amber-100 text-amber-900'
                   "
@@ -447,7 +518,7 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
               <td class="px-5 py-3 text-right">
                 <div class="inline-flex items-center justify-end gap-2">
                   <button
-                    v-if="tx.status === 'Pending' && Number(tx.final_amount_idr || 0) > 0"
+                    v-if="canRetryBillingPayment(tx)"
                     type="button"
                     @click="handlePayTx(tx, { forceNew: false })"
                     :disabled="payingTxId === tx.id || switchingTxId === tx.id"
@@ -457,7 +528,7 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
                     <span>{{ payingTxId === tx.id ? 'Membuka...' : 'Bayar' }}</span>
                   </button>
                   <button
-                    v-if="tx.status === 'Pending' && Number(tx.final_amount_idr || 0) > 0"
+                    v-if="canRetryBillingPayment(tx)"
                     type="button"
                     @click="handlePayTx(tx, { forceNew: true })"
                     :disabled="payingTxId === tx.id || switchingTxId === tx.id"
@@ -467,7 +538,7 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
                     <span>{{ switchingTxId === tx.id ? 'Mereset...' : 'Ganti Metode' }}</span>
                   </button>
                   <button
-                    v-if="tx.status === 'Pending' && Number(tx.final_amount_idr || 0) > 0"
+                    v-if="canRetryBillingPayment(tx)"
                     type="button"
                     @click="handleSyncTx(tx.id)"
                     :disabled="syncingTxId === tx.id"
@@ -477,7 +548,7 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
                     <span>Cek</span>
                   </button>
                   <span v-else-if="tx.status === 'Paid'" class="text-[11px] font-bold text-emerald-700">Lunas ✓</span>
-                  <span v-else-if="['Expired', 'Cancelled', 'Rejected'].includes(tx.status)" class="text-[11px] font-semibold text-rose-700">
+                  <span v-else-if="tx.status === 'Expired' || isFinalBillingStatus(tx.status)" class="text-[11px] font-semibold text-rose-700">
                     {{ tx.status }}
                   </span>
                 </div>

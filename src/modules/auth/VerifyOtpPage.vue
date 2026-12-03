@@ -4,6 +4,7 @@ import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
+import { sanitizeRedirectPath } from '@/utils/formatters'
 import TerraLogo from '@/components/common/TerraLogo.vue'
 import { Mail, KeyRound, RefreshCw, Pencil, AlertTriangle, ArrowLeft } from 'lucide-vue-next'
 
@@ -90,7 +91,7 @@ async function handleVerifyOtp() {
         router.replace('/dashboard/billing')
       }
     } else {
-      const redirect = route.query.redirect ? String(route.query.redirect) : '/profile'
+      const redirect = sanitizeRedirectPath(route.query.redirect, '/profile')
       router.replace(redirect)
     }
   } catch (err) {

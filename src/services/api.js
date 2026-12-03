@@ -29,9 +29,18 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response.data,
   (error) => {
+    const status = error?.response?.status
     const payload = error?.response?.data?.error || {
       code: 'NETWORK_ERROR',
       message: error.message || 'Gagal terhubung ke server API.'
+    }
+    if (status === 401 && ['INVALID_TOKEN', 'UNAUTHORIZED'].includes(payload?.code)) {
+      try {
+        localStorage.removeItem('terra_access_token')
+        localStorage.removeItem('terra_user')
+      } catch {
+        // ignore storage errors
+      }
     }
     return Promise.reject(payload)
   }
