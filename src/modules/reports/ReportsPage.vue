@@ -125,22 +125,22 @@ function exportCSV() {
     <!-- 4 Stat Metric Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <!-- Card 1: Blue highlight -->
-      <div class="rounded-2xl border border-black bg-[#72a5e4] p-6 space-y-3 flex flex-col justify-between">
-        <div>
+      <div class="rounded-2xl border border-black bg-[#72a5e4] p-5 space-y-3 flex flex-col justify-between overflow-hidden min-w-0">
+        <div class="min-w-0">
           <span class="text-[10px] font-bold uppercase tracking-wider text-black block">SELL-THROUGH RATE</span>
-          <span class="text-3xl font-black text-black leading-none mt-2 block">{{ sellThroughRate }}%</span>
+          <span class="text-2xl xl:text-3xl font-black font-mono tabular-nums text-black leading-tight mt-2 block">{{ sellThroughRate }}%</span>
         </div>
         <div class="pt-3 border-t border-black/20 text-xs">
-          <p class="font-medium text-black">{{ totalSold }} dari total {{ totalQuota }} kuota tiket</p>
+          <p class="font-medium text-black break-words">{{ totalSold }} dari total {{ totalQuota }} kuota tiket</p>
           <span class="text-[10px] text-slate-800">Penetrasi</span>
         </div>
       </div>
 
       <!-- Card 2 -->
-      <div class="rounded-2xl border border-black bg-white p-6 space-y-3 flex flex-col justify-between">
-        <div>
+      <div class="rounded-2xl border border-black bg-white p-5 space-y-3 flex flex-col justify-between overflow-hidden min-w-0">
+        <div class="min-w-0">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">GROSS TICKET REVENUE</span>
-          <span class="text-2xl font-black text-black leading-none mt-2 block">{{ formatCurrency(ticketRevenue) }}</span>
+          <span class="text-xl xl:text-2xl font-black font-mono tabular-nums text-black leading-tight break-words mt-2 block">{{ formatCurrency(ticketRevenue) }}</span>
         </div>
         <div class="pt-3 border-t border-black/10 text-xs">
           <p class="font-medium text-slate-700">Otomatis dari tiket berbayar</p>
@@ -149,25 +149,25 @@ function exportCSV() {
       </div>
 
       <!-- Card 3 -->
-      <div class="rounded-2xl border border-black bg-white p-6 space-y-3 flex flex-col justify-between">
-        <div>
+      <div class="rounded-2xl border border-black bg-white p-5 space-y-3 flex flex-col justify-between overflow-hidden min-w-0">
+        <div class="min-w-0">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">NET EVENT PROFIT MARGIN</span>
-          <span class="text-2xl font-black text-black leading-none mt-2 block">{{ formatCurrency(netProfit) }}</span>
+          <span class="text-xl xl:text-2xl font-black font-mono tabular-nums text-black leading-tight break-words mt-2 block">{{ formatCurrency(netProfit) }}</span>
         </div>
         <div class="pt-3 border-t border-black/10 text-xs">
-          <p class="font-medium text-slate-700">Beban: {{ formatCurrency(totalExpense) }}</p>
+          <p class="font-medium text-slate-700 break-words">Beban: {{ formatCurrency(totalExpense) }}</p>
           <span class="text-[10px] text-slate-400">{{ netProfit >= 0 ? '+Surplus' : 'Defisit' }}</span>
         </div>
       </div>
 
       <!-- Card 4 -->
-      <div class="rounded-2xl border border-black bg-white p-6 space-y-3 flex flex-col justify-between">
-        <div>
+      <div class="rounded-2xl border border-black bg-white p-5 space-y-3 flex flex-col justify-between overflow-hidden min-w-0">
+        <div class="min-w-0">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">ATTENDANCE TURNOUT</span>
-          <span class="text-2xl font-black text-black leading-none mt-2 block">{{ turnoutPct }}%</span>
+          <span class="text-2xl xl:text-3xl font-black font-mono tabular-nums text-black leading-tight mt-2 block">{{ turnoutPct }}%</span>
         </div>
         <div class="pt-3 border-t border-black/10 text-xs">
-          <p class="font-medium text-slate-700">{{ checkedInCount }} / {{ eventParticipants.length }} peserta hadir di gate</p>
+          <p class="font-medium text-slate-700 break-words">{{ checkedInCount }} / {{ eventParticipants.length }} peserta hadir di gate</p>
           <span class="text-[10px] text-slate-400">Konversi</span>
         </div>
       </div>

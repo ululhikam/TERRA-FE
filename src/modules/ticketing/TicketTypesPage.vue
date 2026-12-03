@@ -189,20 +189,20 @@ function getRevenue(tkt) {
       <div
         v-for="tkt in event.ticket_types"
         :key="tkt.id"
-        class="rounded-2xl border border-black bg-white p-6 space-y-5 transition-all"
+        class="rounded-2xl border border-black bg-white p-5 sm:p-6 space-y-5 transition-all overflow-hidden min-w-0"
       >
         <!-- Top Title & Badge -->
-        <div class="space-y-1">
-          <div class="flex items-center justify-between">
-            <h3 class="text-lg font-bold text-black">{{ tkt.name }}</h3>
+        <div class="space-y-1 min-w-0">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="text-lg font-bold text-black min-w-0 break-words">{{ tkt.name }}</h3>
             <span
-              class="rounded-full border border-black px-3 py-0.5 text-[10px] font-bold uppercase"
+              class="rounded-full border border-black px-3 py-0.5 text-[10px] font-bold uppercase shrink-0"
               :class="Number(tkt.price) > 0 ? 'bg-[#72a5e4] text-black' : 'bg-white text-black'"
             >
               {{ Number(tkt.price) > 0 ? 'PAID' : 'FREE' }}
             </span>
           </div>
-          <p class="text-xs text-slate-500 line-clamp-2">{{ tkt.description }}</p>
+          <p class="text-xs text-slate-500 line-clamp-2 break-words">{{ tkt.description }}</p>
         </div>
 
         <!-- Quota Progress -->
@@ -224,23 +224,23 @@ function getRevenue(tkt) {
         </div>
 
         <!-- Financial Breakdown -->
-        <div class="grid grid-cols-2 gap-4 pt-2 border-t border-black/10">
-          <div>
+        <div class="grid grid-cols-2 gap-3 sm:gap-4 pt-2 border-t border-black/10">
+          <div class="min-w-0">
             <span class="text-[10px] uppercase font-bold text-slate-400 block">HARGA SATUAN</span>
-            <span class="text-base font-bold text-black">
+            <span class="text-sm sm:text-base font-bold font-mono text-black break-words block">
               {{ Number(tkt.price) > 0 ? formatCurrency(tkt.price) : 'Gratis' }}
             </span>
           </div>
-          <div>
+          <div class="min-w-0">
             <span class="text-[10px] uppercase font-bold text-slate-400 block">AKUMULASI REVENUE</span>
-            <span class="text-base font-bold text-black">
+            <span class="text-sm sm:text-base font-bold font-mono text-black break-words block">
               {{ getRevenue(tkt) }}
             </span>
           </div>
         </div>
 
         <!-- Status & Actions -->
-        <div class="flex items-center justify-between gap-2 pt-3 border-t border-black/10">
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-black/10">
           <span
             class="rounded-full border border-black px-3 py-1 text-xs font-semibold flex items-center gap-1.5"
             :class="tkt.status === 'On Sale' ? 'bg-[#72a5e4] text-black font-bold' : 'bg-slate-100 text-slate-600'"

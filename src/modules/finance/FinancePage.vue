@@ -206,7 +206,7 @@ function exportCSV() {
         </p>
       </div>
 
-      <div class="flex items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2.5">
         <button
           @click="exportCSV"
           class="rounded-full border border-black bg-white px-5 py-2 text-xs font-semibold text-black hover:bg-slate-100 transition-colors flex items-center gap-1.5"
@@ -226,10 +226,10 @@ function exportCSV() {
     <!-- 4 Stat Metric Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <!-- Card 1: Sky-blue accent -->
-      <div class="rounded-2xl border border-black bg-[#72a5e4] p-6 space-y-3 flex flex-col justify-between">
-        <div>
+      <div class="rounded-2xl border border-black bg-[#72a5e4] p-5 space-y-3 flex flex-col justify-between overflow-hidden min-w-0">
+        <div class="min-w-0">
           <span class="text-[10px] font-bold uppercase tracking-wider text-black block">REVENUE TIKET BERBAYAR</span>
-          <span class="text-2xl sm:text-3xl font-black text-black leading-none mt-2 block">{{ formatCurrency(ticketSalesRevenue) }}</span>
+          <span class="text-xl xl:text-2xl font-black font-mono tabular-nums text-black leading-tight break-words mt-2 block">{{ formatCurrency(ticketSalesRevenue) }}</span>
         </div>
         <div class="pt-3 border-t border-black/20 text-xs">
           <p class="font-medium text-black">Sinkron otomatis dari Ticketing</p>
@@ -238,22 +238,22 @@ function exportCSV() {
       </div>
 
       <!-- Card 2 -->
-      <div class="rounded-2xl border border-black bg-white p-6 space-y-3 flex flex-col justify-between">
-        <div>
+      <div class="rounded-2xl border border-black bg-white p-5 space-y-3 flex flex-col justify-between overflow-hidden min-w-0">
+        <div class="min-w-0">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">TOTAL PEMASUKAN ACARA</span>
-          <span class="text-2xl sm:text-3xl font-black text-black leading-none mt-2 block">{{ formatCurrency(totalIncome) }}</span>
+          <span class="text-xl xl:text-2xl font-black font-mono tabular-nums text-black leading-tight break-words mt-2 block">{{ formatCurrency(totalIncome) }}</span>
         </div>
         <div class="pt-3 border-t border-black/10 text-xs">
-          <p class="font-medium text-slate-700">Tiket + Sponsor ({{ formatCurrency(manualIncome) }})</p>
+          <p class="font-medium text-slate-700 break-words">Tiket + Sponsor ({{ formatCurrency(manualIncome) }})</p>
           <span class="text-[10px] text-slate-400">+Total</span>
         </div>
       </div>
 
       <!-- Card 3 -->
-      <div class="rounded-2xl border border-black bg-white p-6 space-y-3 flex flex-col justify-between">
-        <div>
+      <div class="rounded-2xl border border-black bg-white p-5 space-y-3 flex flex-col justify-between overflow-hidden min-w-0">
+        <div class="min-w-0">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">TOTAL PENGELUARAN</span>
-          <span class="text-2xl sm:text-3xl font-black text-black leading-none mt-2 block">{{ formatCurrency(totalExpense) }}</span>
+          <span class="text-xl xl:text-2xl font-black font-mono tabular-nums text-black leading-tight break-words mt-2 block">{{ formatCurrency(totalExpense) }}</span>
         </div>
         <div class="pt-3 border-t border-black/10 text-xs">
           <p class="font-medium text-slate-700">{{ budgetUtilization }}% dari anggaran</p>
@@ -262,10 +262,10 @@ function exportCSV() {
       </div>
 
       <!-- Card 4 -->
-      <div class="rounded-2xl border border-black bg-white p-6 space-y-3 flex flex-col justify-between">
-        <div>
+      <div class="rounded-2xl border border-black bg-white p-5 space-y-3 flex flex-col justify-between overflow-hidden min-w-0">
+        <div class="min-w-0">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">SALDO BERSIH (NET PROFIT)</span>
-          <span class="text-2xl sm:text-3xl font-black text-black leading-none mt-2 block">{{ formatCurrency(netBalance) }}</span>
+          <span class="text-xl xl:text-2xl font-black font-mono tabular-nums text-black leading-tight break-words mt-2 block">{{ formatCurrency(netBalance) }}</span>
         </div>
         <div class="pt-3 border-t border-black/10 text-xs">
           <p class="font-medium text-slate-700">

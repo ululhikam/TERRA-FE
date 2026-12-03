@@ -220,9 +220,9 @@ async function deleteOrgMember(member) {
       <div
         v-for="org in store.organizations"
         :key="org.id"
-        class="rounded-2xl border border-black bg-white p-6 space-y-4 flex flex-col justify-between hover:shadow-xs transition-shadow"
+        class="rounded-2xl border border-black bg-white p-5 sm:p-6 space-y-4 flex flex-col justify-between hover:shadow-xs transition-shadow overflow-hidden min-w-0"
       >
-        <div class="space-y-3">
+        <div class="space-y-3 min-w-0">
           <div class="flex items-start gap-4">
             <div class="h-14 w-14 rounded-xl border border-black overflow-hidden shrink-0 bg-slate-100 flex items-center justify-center font-bold text-slate-500">
               <img v-if="org.logo_url" :src="org.logo_url" :alt="org.name" class="h-full w-full object-cover" />
@@ -248,7 +248,7 @@ async function deleteOrgMember(member) {
                   </button>
                 </div>
               </div>
-              <p class="text-xs font-mono text-slate-400">/{{ org.slug }}</p>
+              <p class="text-xs font-mono text-slate-400 truncate break-all">/{{ org.slug }}</p>
             </div>
           </div>
 
@@ -268,12 +268,12 @@ async function deleteOrgMember(member) {
             </button>
           </div>
 
-          <p class="text-xs text-slate-600 leading-relaxed pt-1">
+          <p class="text-xs text-slate-600 leading-relaxed pt-1 break-words line-clamp-3">
             {{ org.description }}
           </p>
         </div>
 
-        <div class="pt-4 border-t border-black/10 flex items-center justify-between gap-2 text-xs font-bold text-black">
+        <div class="pt-4 border-t border-black/10 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-black">
           <div class="flex items-center gap-3">
             <span>{{ org.member_count ?? org.members?.length ?? 0 }} Anggota</span>
             <span>&bull;</span>

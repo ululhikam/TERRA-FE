@@ -96,17 +96,17 @@ function getDepLabel(mod) {
       <div
         v-for="mod in displayedModules"
         :key="mod.key"
-        class="rounded-xl border border-black p-5 space-y-4 flex flex-col justify-between"
+        class="rounded-xl border border-black p-5 space-y-4 flex flex-col justify-between overflow-hidden min-w-0"
         :class="isModuleLocked(mod) ? 'bg-slate-100/80' : 'bg-[#fafaf9]'"
       >
-        <div class="space-y-2.5">
+        <div class="space-y-2.5 min-w-0">
           <div class="flex items-start justify-between gap-2">
-            <div>
-              <h4 class="text-sm font-bold text-black flex items-center gap-1.5">
+            <div class="min-w-0 flex-1">
+              <h4 class="text-sm font-bold text-black flex items-center gap-1.5 break-words">
                 <span>{{ mod.name }}</span>
-                <Lock v-if="isModuleLocked(mod)" class="h-3.5 w-3.5 text-amber-700" />
+                <Lock v-if="isModuleLocked(mod)" class="h-3.5 w-3.5 text-amber-700 shrink-0" />
               </h4>
-              <p class="text-[10px] font-mono text-slate-500 mt-0.5">
+              <p class="text-[10px] font-mono text-slate-500 mt-0.5 break-words">
                 {{ getDepLabel(mod) }}
               </p>
             </div>
@@ -131,12 +131,12 @@ function getDepLabel(mod) {
             </label>
           </div>
 
-          <p class="text-xs text-slate-600 leading-relaxed">
+          <p class="text-xs text-slate-600 leading-relaxed break-words">
             {{ mod.description }}
           </p>
         </div>
 
-        <div class="pt-3 border-t border-black/15 flex items-center justify-between text-[11px] font-bold">
+        <div class="pt-3 border-t border-black/15 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
           <span v-if="isModuleLocked(mod)" class="inline-flex items-center gap-1 text-amber-800">
             <Lock class="h-3 w-3" /> Membutuhkan Upgrade Paket
           </span>

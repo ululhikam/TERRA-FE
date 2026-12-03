@@ -760,7 +760,7 @@ async function handleLogout() {
       ]"
     >
       <div
-        class="w-full"
+        class="w-full min-w-0"
         :class="isTimelinePage ? 'flex-1 min-h-0 flex flex-col' : 'pb-12'"
       >
         <RouterView v-slot="{ Component, route: currentRoute }">

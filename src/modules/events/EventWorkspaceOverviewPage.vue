@@ -99,11 +99,11 @@ const readinessPct = computed(() => {
           <div class="h-20 w-20 rounded-xl overflow-hidden border border-black bg-black shrink-0">
             <img :src="event.poster_url" :alt="event.title" class="h-full w-full object-cover" />
           </div>
-          <div class="space-y-1">
-            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-black font-sans leading-tight max-w-md">
+          <div class="space-y-1 flex-1 min-w-0">
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-black font-sans leading-tight max-w-md break-words">
               {{ event.title }}
             </h1>
-            <p class="text-xs text-slate-900 pt-0.5">
+            <p class="text-xs text-slate-900 pt-0.5 break-words">
               {{ formatDateTime(event.start_at || event.start_date) }} • {{ event.location_name || event.venue_name }}
             </p>
             <p class="text-xs font-bold text-black">
@@ -121,8 +121,8 @@ const readinessPct = computed(() => {
 
       <!-- Bottom Row inside Banner -->
       <div class="pt-3 border-t border-black/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-bold text-black">
-        <span>{{ event.category || 'Umum' }} • {{ event.location_type || 'offline' }} • {{ event.visibility || 'public' }}</span>
-        <span>Tiket Terjual: {{ ticketsSold }} / {{ ticketsTotal }} • Task Panitia: {{ eventTasks.length }} tugas</span>
+        <span class="break-words">{{ event.category || 'Umum' }} • {{ event.location_type || 'offline' }} • {{ event.visibility || 'public' }}</span>
+        <span class="break-words">Tiket Terjual: {{ ticketsSold }} / {{ ticketsTotal }} • Task Panitia: {{ eventTasks.length }} tugas</span>
       </div>
     </div>
 
@@ -160,7 +160,7 @@ const readinessPct = computed(() => {
     <!-- 2-Column Grid: Event Readiness Checklist & Timeline Task Prioritas -->
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
       <!-- Left: Event Readiness Checklist -->
-      <div class="rounded-xl border border-black bg-[#fafaf9] p-6 space-y-4">
+      <div class="rounded-xl border border-black bg-[#fafaf9] p-5 sm:p-6 space-y-4 overflow-hidden min-w-0">
         <div class="space-y-1">
           <h3 class="text-lg font-bold text-black font-sans">Event Readiness Checklist</h3>
           <p class="text-xs text-slate-500">Tolak ukur kesiapan operasional sebelum acara berlangsung</p>
@@ -180,17 +180,17 @@ const readinessPct = computed(() => {
           <div
             v-for="(chk, idx) in readinessChecks"
             :key="idx"
-            class="rounded-lg px-4 py-3 flex items-center gap-3 text-xs font-bold text-black"
+            class="rounded-lg px-4 py-3 flex items-center gap-3 text-xs font-bold text-black min-w-0"
             :class="chk.ok ? 'bg-[#72a5e4]/20' : 'bg-slate-100 text-slate-500'"
           >
-            <span>{{ chk.ok ? '✓' : '○' }}</span>
-            <span>{{ chk.label }}</span>
+            <span class="shrink-0">{{ chk.ok ? '✓' : '○' }}</span>
+            <span class="min-w-0 break-words">{{ chk.label }}</span>
           </div>
         </div>
       </div>
 
       <!-- Right: Timeline Task Prioritas -->
-      <div class="rounded-xl border border-black bg-[#fafaf9] p-6 space-y-4">
+      <div class="rounded-xl border border-black bg-[#fafaf9] p-5 sm:p-6 space-y-4 overflow-hidden min-w-0">
         <div class="space-y-1">
           <h3 class="text-lg font-bold text-black font-sans">Timeline Task Prioritas</h3>
           <p class="text-xs text-slate-500">Tugas panitia dengan batas waktu terdekat</p>
@@ -214,13 +214,13 @@ const readinessPct = computed(() => {
             <span class="text-[9px] font-bold uppercase tracking-wider text-slate-500 block">
               {{ t.phase }} • {{ t.status }}
             </span>
-            <div class="flex items-center justify-between font-bold text-black">
-              <span>{{ t.title }}</span>
-              <span class="text-[11px] font-mono">{{ t.due }}</span>
+            <div class="flex items-center justify-between gap-2 font-bold text-black min-w-0">
+              <span class="min-w-0 truncate">{{ t.title }}</span>
+              <span class="text-[11px] font-mono shrink-0">{{ t.due }}</span>
             </div>
-            <div class="flex items-center justify-between text-[11px] text-slate-500">
-              <span>PIC: {{ t.pic }}</span>
-              <span>{{ t.pct }}</span>
+            <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 min-w-0">
+              <span class="truncate">PIC: {{ t.pic }}</span>
+              <span class="shrink-0">{{ t.pct }}</span>
             </div>
           </div>
         </div>

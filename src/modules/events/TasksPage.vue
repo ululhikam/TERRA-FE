@@ -235,15 +235,15 @@ async function removeTask(task) {
       <div
         v-for="col in columns"
         :key="col"
-        class="rounded-2xl border border-black p-4 space-y-3 min-h-[480px] flex flex-col justify-between"
+        class="rounded-2xl border border-black p-4 space-y-3 min-h-[480px] flex flex-col justify-between overflow-hidden min-w-0"
         :class="col === 'In Progress' ? 'bg-[#72a5e4]/20' : 'bg-white'"
       >
         <!-- Column Header -->
-        <div class="space-y-3">
-          <div class="flex items-center justify-between pb-2 border-b border-black/10">
-            <h3 class="text-sm font-bold text-black">{{ col }}</h3>
+        <div class="space-y-3 min-w-0">
+          <div class="flex items-center justify-between gap-2 pb-2 border-b border-black/10">
+            <h3 class="text-sm font-bold text-black truncate">{{ col }}</h3>
             <span
-              class="rounded-full border border-black px-2 py-0.2 text-[10px] font-bold"
+              class="rounded-full border border-black px-2 py-0.2 text-[10px] font-bold shrink-0"
               :class="col === 'In Progress' ? 'bg-[#72a5e4] text-black' : 'bg-white text-black'"
             >
               {{ getColumnTasks(col).length }}
@@ -251,20 +251,20 @@ async function removeTask(task) {
           </div>
 
           <!-- Cards List -->
-          <div class="space-y-2.5">
+          <div class="space-y-2.5 min-w-0">
             <div
               v-for="task in getColumnTasks(col)"
               :key="task.id"
-              class="rounded-xl border border-black bg-white p-3 space-y-2 hover:shadow-xs transition-shadow"
+              class="rounded-xl border border-black bg-white p-3 space-y-2 hover:shadow-xs transition-shadow overflow-hidden min-w-0"
             >
-              <div class="flex items-center justify-between gap-1 text-[10px]">
+              <div class="flex flex-wrap items-center justify-between gap-1 text-[10px]">
                 <span
-                  class="rounded-full border border-black px-2 py-0.2 font-bold uppercase tracking-wider"
+                  class="rounded-full border border-black px-2 py-0.2 font-bold uppercase tracking-wider shrink-0"
                   :class="(task.priority || '').toLowerCase() === 'high' ? 'bg-[#72a5e4] text-black' : 'bg-white text-slate-700'"
                 >
                   {{ task.priority || 'MEDIUM' }}
                 </span>
-                <div class="flex items-center gap-1">
+                <div class="flex items-center gap-1 shrink-0">
                   <span class="text-slate-400 font-mono mr-1">{{ (task.due_at || task.due_date || '-').slice(0, 10) }}</span>
                   <button
                     @click="openEditTask(task)"
@@ -283,8 +283,8 @@ async function removeTask(task) {
                 </div>
               </div>
 
-              <h4 class="text-xs font-bold text-black leading-snug">{{ task.title }}</h4>
-              <p class="text-[11px] text-slate-500">PIC: {{ task.assigned_to || 'Tim Panitia' }}</p>
+              <h4 class="text-xs font-bold text-black leading-snug break-words">{{ task.title }}</h4>
+              <p class="text-[11px] text-slate-500 truncate">PIC: {{ task.assigned_to || 'Tim Panitia' }}</p>
 
               <div
                 v-if="(task.checklists || []).length || (task.comments || []).length"

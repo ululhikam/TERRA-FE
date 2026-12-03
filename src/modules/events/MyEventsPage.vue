@@ -88,17 +88,17 @@ async function removeEvent(evt) {
       <div
         v-for="evt in store.events"
         :key="evt.id"
-        class="rounded-2xl border border-black bg-white p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5 hover:shadow-xs transition-shadow"
+        class="rounded-2xl border border-black bg-white p-4 sm:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 sm:gap-5 hover:shadow-xs transition-shadow overflow-hidden"
       >
-        <div class="flex items-center gap-5 min-w-0">
-          <div class="relative h-20 w-32 rounded-xl overflow-hidden border border-black shrink-0 bg-black">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0 w-full">
+          <div class="relative h-36 w-full sm:h-20 sm:w-32 rounded-xl overflow-hidden border border-black shrink-0 bg-black">
             <img :src="evt.poster_url" :alt="evt.title" class="h-full w-full object-cover" />
             <span class="absolute bottom-1.5 left-1.5 text-[8px] font-bold uppercase tracking-widest bg-black text-white px-1.5 py-0.2 rounded-xs">
               {{ evt.location_type || 'OFFLINE' }}
             </span>
           </div>
 
-          <div class="space-y-1.5 min-w-0">
+          <div class="space-y-1.5 flex-1 min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <span
                 class="rounded-full border border-black px-2.5 py-0.2 text-[10px] font-bold"
@@ -106,18 +106,18 @@ async function removeEvent(evt) {
               >
                 {{ evt.publication_status || 'Unpublished' }}
               </span>
-              <span class="text-[11px] text-slate-500 font-medium">{{ evt.category }}</span>
+              <span class="text-[11px] text-slate-500 font-medium truncate">{{ evt.category }}</span>
             </div>
 
-            <h3 class="text-base font-bold text-black leading-snug truncate">{{ evt.title }}</h3>
+            <h3 class="text-base font-bold text-black leading-snug break-words line-clamp-2">{{ evt.title }}</h3>
 
-            <p class="text-xs text-slate-600">
+            <p class="text-xs text-slate-600 break-words">
               {{ formatDate(evt.start_date || evt.start_at) }} • {{ evt.venue_name || evt.location_name || 'Venue menyusul' }} • {{ (evt.enabled_modules || []).length }} Modul
             </p>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 self-end lg:self-center shrink-0">
+        <div class="flex flex-wrap items-center gap-2 self-start lg:self-center shrink-0">
           <RouterLink
             :to="`/dashboard/events/${evt.id}/profile`"
             class="inline-flex items-center gap-1 rounded-full border border-black bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-slate-100 transition-colors"

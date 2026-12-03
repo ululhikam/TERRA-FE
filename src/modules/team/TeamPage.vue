@@ -202,7 +202,7 @@ async function saveMemberEdit() {
       v-if="lastInvite"
       class="rounded-2xl border border-black bg-[#fafaf9] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
     >
-      <div class="space-y-1 text-xs">
+      <div class="space-y-1 text-xs min-w-0 flex-1">
         <div class="flex items-center gap-2 font-bold text-black">
           <Mail class="h-4 w-4 text-black" />
           <span v-if="lastInvite.email_status?.sent">
@@ -242,16 +242,16 @@ async function saveMemberEdit() {
       <div
         v-for="member in members"
         :key="member.id"
-        class="rounded-2xl border border-black bg-white p-6 space-y-4 transition-all"
+        class="rounded-2xl border border-black bg-white p-5 sm:p-6 space-y-4 transition-all overflow-hidden min-w-0"
       >
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
             <div class="h-10 w-10 rounded-xl border border-black bg-[#72a5e4] flex items-center justify-center font-bold text-sm text-black shrink-0">
               {{ member.name.charAt(0).toUpperCase() }}
             </div>
-            <div>
-              <h3 class="text-sm font-bold text-black">{{ member.name }}</h3>
-              <p class="text-xs text-slate-500">{{ member.email }} • {{ member.department }}</p>
+            <div class="min-w-0 flex-1">
+              <h3 class="text-sm font-bold text-black truncate">{{ member.name }}</h3>
+              <p class="text-xs text-slate-500 break-all sm:truncate">{{ member.email }} • {{ member.department }}</p>
             </div>
           </div>
 

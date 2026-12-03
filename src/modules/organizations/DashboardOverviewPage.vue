@@ -62,21 +62,21 @@ const totalEstimatedRevenue = computed(() =>
         <p class="text-[11px] text-slate-500 pt-2 border-t border-black/10">Organisasi penyelenggara</p>
       </div>
 
-      <div class="rounded-2xl border border-black bg-white p-5 sm:p-6 flex flex-col justify-between gap-3">
+      <div class="rounded-2xl border border-black bg-white p-5 sm:p-6 flex flex-col justify-between gap-3 overflow-hidden min-w-0">
         <span class="text-xs font-medium text-slate-600">Event dikelola</span>
         <span class="font-mono text-3xl font-bold tabular-nums tracking-tight text-black leading-none">{{ store.events.length }}</span>
         <p class="text-[11px] text-slate-500 pt-2 border-t border-black/10">Draft &amp; terbit</p>
       </div>
 
-      <div class="rounded-2xl border border-black bg-white p-5 sm:p-6 flex flex-col justify-between gap-3">
+      <div class="rounded-2xl border border-black bg-white p-5 sm:p-6 flex flex-col justify-between gap-3 overflow-hidden min-w-0">
         <span class="text-xs font-medium text-slate-600">Tiket terdistribusi</span>
         <span class="font-mono text-3xl font-bold tabular-nums tracking-tight text-black leading-none">{{ totalSoldTickets }}</span>
         <p class="text-[11px] text-slate-500 pt-2 border-t border-black/10">Semua jenis tiket terjual</p>
       </div>
 
-      <div class="rounded-2xl border border-black bg-white p-5 sm:p-6 flex flex-col justify-between gap-3">
+      <div class="rounded-2xl border border-black bg-white p-5 sm:p-6 flex flex-col justify-between gap-3 overflow-hidden min-w-0">
         <span class="text-xs font-medium text-slate-600">Estimasi omset</span>
-        <span class="font-mono text-xl sm:text-2xl font-bold tabular-nums tracking-tight text-black leading-none truncate">{{ formatCurrency(totalEstimatedRevenue) }}</span>
+        <span class="font-mono text-lg sm:text-xl xl:text-2xl font-bold tabular-nums tracking-tight text-black leading-tight break-words">{{ formatCurrency(totalEstimatedRevenue) }}</span>
         <p class="text-[11px] text-slate-500 pt-2 border-t border-black/10">Pendapatan tiket berbayar</p>
       </div>
     </section>
@@ -94,18 +94,18 @@ const totalEstimatedRevenue = computed(() =>
         </RouterLink>
       </div>
 
-      <div v-if="activeEvents.length > 0" class="rounded-2xl border border-black bg-white px-5 py-2 divide-y divide-black/10">
+      <div v-if="activeEvents.length > 0" class="rounded-2xl border border-black bg-white px-4 sm:px-5 py-2 divide-y divide-black/10 overflow-hidden">
         <div
           v-for="evt in activeEvents"
           :key="evt.id"
           class="py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
         >
-          <div class="flex items-center gap-4 min-w-0">
-            <div class="h-16 w-24 rounded-lg overflow-hidden border border-black shrink-0 bg-stone-100 flex items-center justify-center">
+          <div class="flex items-center gap-3.5 sm:gap-4 w-full min-w-0">
+            <div class="h-16 w-20 sm:w-24 rounded-lg overflow-hidden border border-black shrink-0 bg-stone-100 flex items-center justify-center">
               <img v-if="evt.poster_url" :src="evt.poster_url" :alt="evt.title" class="h-full w-full object-cover" />
               <CalendarDays v-else class="h-5 w-5 text-slate-400" />
             </div>
-            <div class="space-y-1 min-w-0">
+            <div class="space-y-1 flex-1 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <span
                   class="rounded-full border border-black px-2.5 py-0.5 text-[10px] font-semibold text-black capitalize"
@@ -113,16 +113,16 @@ const totalEstimatedRevenue = computed(() =>
                 >
                   {{ evt.publication_status || evt.status || 'Draft' }}
                 </span>
-                <span v-if="evt.category" class="text-[11px] text-slate-500 font-medium">{{ evt.category }}</span>
+                <span v-if="evt.category" class="text-[11px] text-slate-500 font-medium truncate">{{ evt.category }}</span>
               </div>
-              <h3 class="text-sm font-bold text-black leading-snug truncate">{{ evt.title }}</h3>
-              <p class="text-xs text-slate-600">
+              <h3 class="text-sm font-bold text-black leading-snug break-words line-clamp-2">{{ evt.title }}</h3>
+              <p class="text-xs text-slate-600 break-words line-clamp-2">
                 {{ formatDate(evt.start_date || evt.start_at) }} · {{ evt.venue_name || evt.location_name || 'Lokasi menyusul' }} · <span class="font-mono tabular-nums">{{ evt.enabled_modules?.length || 0 }}</span> modul aktif
               </p>
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 self-end md:self-center shrink-0">
+          <div class="flex flex-wrap items-center gap-2 self-start md:self-center shrink-0">
             <RouterLink
               :to="`/events/${evt.id}`"
               class="rounded-full border border-black bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-slate-100 transition-colors inline-flex items-center gap-1"
