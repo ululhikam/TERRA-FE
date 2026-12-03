@@ -38,10 +38,21 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterest|Line).*"
+          "value": "(?i).*(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterest|Line).*"
         }
       ],
       "destination": "https://backend-six-sand-66.vercel.app/api/v1/seo/share/events/:slug"
+    },
+    {
+      "source": "/checkout/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterest|Line).*"
+        }
+      ],
+      "destination": "https://backend-six-sand-66.vercel.app/api/v1/seo/share/checkout/:slug"
     },
     {
       "source": "/organizers/:slug",
@@ -49,7 +60,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterest|Line).*"
+          "value": "(?i).*(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterest|Line).*"
         }
       ],
       "destination": "https://backend-six-sand-66.vercel.app/api/v1/seo/share/organizers/:slug"
