@@ -12,6 +12,7 @@ const store = useEventWorkspaceStore()
 const toast = useToastStore()
 
 const email = ref(String(route.query.email || ''))
+const role = ref(route.query.role === 'organizer' ? 'organizer' : 'customer')
 const otpCode = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
@@ -37,11 +38,12 @@ async function handleReset() {
   try {
     await store.resetPassword({
       email: email.value.trim(),
+      role: role.value,
       otp_code: otpCode.value.trim(),
       new_password: newPassword.value
     })
     toast.success('Kata sandi berhasil diperbarui! Silakan login dengan kata sandi baru.')
-    router.push('/login')
+    router.push(role.value === 'organizer' ? '/organizer/login' : '/login')
   } catch (err) {
     errorMsg.value = err?.message || 'Gagal mengatur ulang kata sandi.'
   } finally {
@@ -66,6 +68,28 @@ async function handleReset() {
       </div>
 
       <form @submit.prevent="handleReset" class="space-y-4">
+        <div class="space-y-1">
+          <label class="block text-xs font-semibold text-black">Tipe Akun</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              @click="role = 'customer'"
+              class="rounded-xl border border-black px-3 py-2 text-xs font-bold transition-colors cursor-pointer"
+              :class="role === 'customer' ? 'bg-[#72a5e4] text-black' : 'bg-white text-slate-700 hover:bg-slate-50'"
+            >
+              Peserta
+            </button>
+            <button
+              type="button"
+              @click="role = 'organizer'"
+              class="rounded-xl border border-black px-3 py-2 text-xs font-bold transition-colors cursor-pointer"
+              :class="role === 'organizer' ? 'bg-[#72a5e4] text-black' : 'bg-white text-slate-700 hover:bg-slate-50'"
+            >
+              Event Organizer
+            </button>
+          </div>
+        </div>
+
         <div class="space-y-1">
           <label class="block text-xs font-semibold text-black">Email</label>
           <div class="relative">
@@ -134,10 +158,18 @@ async function handleReset() {
       </form>
 
       <div class="pt-2 border-t border-black/10 flex items-center justify-between text-xs">
-        <RouterLink to="/forgot-password" class="inline-flex items-center gap-1 font-semibold text-black hover:underline">
+        <RouterLink
+          :to="{ path: '/forgot-password', query: { role } }"
+          class="inline-flex items-center gap-1 font-semibold text-black hover:underline"
+        >
           <ArrowLeft class="h-3.5 w-3.5" /> Minta OTP Ulang
         </RouterLink>
-        <RouterLink to="/login" class="font-bold text-black hover:underline">Login Peserta</RouterLink>
+        <RouterLink
+          :to="role === 'organizer' ? '/organizer/login' : '/login'"
+          class="font-bold text-black hover:underline"
+        >
+          {{ role === 'organizer' ? 'Login Organizer' : 'Login Peserta' }}
+        </RouterLink>
       </div>
     </div>
   </div>

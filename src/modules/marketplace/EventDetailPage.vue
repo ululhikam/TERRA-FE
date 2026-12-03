@@ -21,8 +21,9 @@ const store = useEventWorkspaceStore()
 const authStore = useAuthStore()
 const toast = useToastStore()
 
+const loadingEvent = ref(true)
 const event = computed(() =>
-  store.events.find((e) => e.slug === route.params.slug || e.id === route.params.slug) || store.events[0]
+  store.events.find((e) => e.slug === route.params.slug || e.id === route.params.slug) || null
 )
 
 const publicSurveys = ref([])
@@ -36,12 +37,19 @@ const reportDescription = ref('')
 const submittingReport = ref(false)
 
 async function loadEventAndSurveys(slug) {
-  await store.fetchEventPublic(slug).catch(() => {})
-  if (event.value?.id) {
-    publicSurveys.value = await store.fetchPublicSurveys(event.value.id).catch(() => [])
-    publicSurveys.value.forEach((srv) => {
-      if (!surveyAnswers[srv.id]) surveyAnswers[srv.id] = {}
-    })
+  loadingEvent.value = true
+  try {
+    await store.fetchEventPublic(slug).catch(() => {})
+    if (event.value?.id) {
+      publicSurveys.value = await store.fetchPublicSurveys(event.value.id).catch(() => [])
+      publicSurveys.value.forEach((srv) => {
+        if (!surveyAnswers[srv.id]) surveyAnswers[srv.id] = {}
+      })
+    } else {
+      publicSurveys.value = []
+    }
+  } finally {
+    loadingEvent.value = false
   }
 }
 
@@ -178,14 +186,23 @@ function proceedCheckout() {
   })
 }
 
-function shareEvent() {
-  navigator.clipboard?.writeText(window.location.href)
-  toast.success('Tautan event disalin ke clipboard!')
+async function shareEvent() {
+  try {
+    await navigator.clipboard.writeText(window.location.href)
+    toast.success('Tautan event disalin ke clipboard!')
+  } catch {
+    toast.error('Gagal menyalin tautan event.')
+  }
 }
 </script>
 
 <template>
-  <div v-if="event" class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+  <div v-if="loadingEvent && !event" class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-16 text-center space-y-3 min-h-[calc(100vh-14rem)]">
+    <div class="mx-auto h-8 w-8 rounded-full border-2 border-black border-t-[#72a5e4] animate-spin" />
+    <p class="text-xs font-semibold text-slate-600">Memuat detail event...</p>
+  </div>
+
+  <div v-else-if="event" class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
     <!-- Top Breadcrumb & Quick Actions -->
     <div class="flex items-center justify-between gap-3">
       <RouterLink to="/events" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-black transition-colors">
@@ -652,6 +669,24 @@ function shareEvent() {
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <div v-else class="mx-auto max-w-3xl px-4 sm:px-6 py-16 min-h-[calc(100vh-14rem)] flex items-center justify-center">
+    <div class="w-full rounded-3xl border-2 border-black bg-white p-8 text-center space-y-4 shadow-[4px_4px_0px_#000]">
+      <h1 class="text-2xl font-bold text-black font-sans">Event Tidak Ditemukan</h1>
+      <p class="text-xs sm:text-sm text-slate-600">
+        Event yang Anda cari tidak tersedia, telah dihapus, atau belum dipublikasikan ke Marketplace.
+      </p>
+      <div class="pt-2">
+        <RouterLink
+          to="/events"
+          class="inline-flex items-center gap-2 rounded-full border border-black bg-[#72a5e4] px-6 py-2.5 text-xs font-bold text-black hover:bg-[#5c93d9] transition-colors"
+        >
+          <ArrowLeft class="h-3.5 w-3.5" />
+          <span>Kembali ke Katalog Acara</span>
+        </RouterLink>
       </div>
     </div>
   </div>

@@ -163,8 +163,7 @@ async function syncInvoiceStatus({ silent = false, midtransOrderId = '', expectS
       }
       res = await workspace.syncBillingPaymentStatus(
         activeInvoice.value.id,
-        midtransOrderId,
-        expectSettled ? 'settlement' : ''
+        midtransOrderId
       )
       if (res?.transaction) activeInvoice.value = res.transaction
       if (res?.transaction?.status === 'Paid' || res?.subscription?.is_active) break
@@ -290,7 +289,7 @@ async function syncInvoiceStatus({ silent = false, midtransOrderId = '', expectS
 
             <!-- Active Pending Invoice Actions + Instant Payment Method Switch -->
             <div
-              v-if="activeInvoice && activeInvoice.status !== 'Paid'"
+              v-if="activeInvoice && activeInvoice.status === 'Pending'"
               class="rounded-xl border border-black bg-white p-3.5 space-y-2.5 text-xs"
             >
               <div class="flex items-center justify-between">

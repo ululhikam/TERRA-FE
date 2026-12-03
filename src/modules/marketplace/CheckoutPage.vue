@@ -80,8 +80,7 @@ onMounted(async () => {
           if (attempt > 0) await new Promise((r) => setTimeout(r, attempt === 1 ? 1500 : 2000))
           syncRes = await store.syncOrderPaymentStatus(
             redirectOrderRef,
-            redirectOrderRef,
-            redirectSettled ? 'settlement' : ''
+            redirectOrderRef
           )
           if (syncRes?.payment_state === 'settled' || syncRes?.order?.order_status === 'Confirmed') break
         }
@@ -301,8 +300,7 @@ async function syncCompletedOrderStatus({ silent = false, midtransOrderId = '', 
       }
       syncRes = await store.syncOrderPaymentStatus(
         completedOrder.value.orderId,
-        midtransOrderId,
-        expectSettled ? 'settlement' : ''
+        midtransOrderId
       )
       if (syncRes?.payment_state === 'settled' || syncRes?.order?.order_status === 'Confirmed') break
     }

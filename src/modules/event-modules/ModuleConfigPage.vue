@@ -68,12 +68,12 @@ function getDepLabel(mod) {
           Module Configuration
         </h1>
         <p class="text-xs text-slate-500">
-          Nyalakan modul sesuai paket event Anda. Modul yang belum tersedia pada paket saat ini dapat dibuka dengan 14 Days Pro Trial atau Upgrade Paket.
+          Nyalakan modul sesuai kebutuhan event Anda. Seluruh 13 modul tersedia penuh dengan langganan TERRA Studio Subscribe Rp 50.000/bulan.
         </p>
       </div>
 
       <RouterLink
-        :to="`/dashboard/events/${event.id}/billing`"
+        to="/dashboard/billing"
         class="inline-flex items-center gap-1.5 rounded-full border border-black bg-black px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 shrink-0"
       >
         <span>Kelola Paket &amp; Upgrade</span>
@@ -113,7 +113,7 @@ function getDepLabel(mod) {
 
             <RouterLink
               v-if="isModuleLocked(mod)"
-              :to="`/dashboard/events/${event.id}/billing`"
+              to="/dashboard/billing"
               class="rounded-full border border-black bg-[#72a5e4] px-3 py-1 text-[10px] font-bold text-black hover:bg-[#5c93d9] shrink-0"
             >
               Upgrade

@@ -125,14 +125,24 @@ async function handleCreate() {
         status: 'On Sale'
       }).catch(() => {})
 
+      let submittedForReview = false
       if (publishImmediately.value) {
-        await store.publishEvent(evt.id).catch(() => {})
+        try {
+          await store.submitEventForReview(evt.id)
+          submittedForReview = true
+        } catch (reviewErr) {
+          toast.warning(
+            reviewErr?.message
+              ? `Event & tiket dibuat sebagai Draft, namun gagal mengajukan moderasi Admin: ${reviewErr.message}`
+              : 'Event & tiket dibuat sebagai Draft, namun gagal mengajukan moderasi Admin.'
+          )
+        }
       }
-      toast.success(
-        publishImmediately.value
-          ? 'Event & tiket berhasil dibuat dan langsung dipublikasikan ke Marketplace!'
-          : 'Event & tiket berhasil dibuat sebagai Draft.'
-      )
+      if (submittedForReview) {
+        toast.success('Event & tiket berhasil dibuat dan diajukan untuk moderasi Admin!')
+      } else if (!publishImmediately.value) {
+        toast.success('Event & tiket berhasil dibuat sebagai Draft.')
+      }
       router.push(`/dashboard/events/${evt.id}/tickets`)
     }
   } catch (err) {
@@ -382,7 +392,7 @@ async function handleCreate() {
 
         <label class="flex items-center gap-2.5 text-xs font-semibold text-black cursor-pointer pt-1">
           <input v-model="publishImmediately" type="checkbox" class="h-4 w-4 accent-black rounded" />
-          <span>Langsung publikasikan ke Marketplace publik agar peserta bisa langsung membeli tiket</span>
+          <span>Ajukan moderasi Admin agar segera dipublikasikan ke Marketplace</span>
         </label>
       </div>
 

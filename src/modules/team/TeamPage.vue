@@ -110,7 +110,12 @@ async function togglePermission(member, perm) {
   const nextPerms = member.permissions.includes(perm)
     ? member.permissions.filter((p) => p !== perm)
     : [...member.permissions, perm]
-  await store.updateTeamMember(route.params.eventId, member.id, { permissions: nextPerms })
+  try {
+    await store.updateTeamMember(route.params.eventId, member.id, { permissions: nextPerms })
+    toast.success(`Hak akses ${member.name} diperbarui.`)
+  } catch (err) {
+    toast.error(err?.message || 'Gagal memperbarui hak akses panitia.')
+  }
 }
 
 async function removeMember(memberId) {

@@ -300,7 +300,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
 
     try {
       const res = await api.patch(`/events/${eventId}/modules/${moduleKey}`, {
-        enabled: willEnable
+        is_enabled: willEnable
       })
       if (Array.isArray(res?.data?.enabled_modules)) {
         evt.enabled_modules = res.data.enabled_modules
@@ -499,6 +499,10 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     const res = await api.post(`/events/${eventId}/submit-review`)
     if (res?.data) upsertListItem(events, res.data)
     return res?.data || null
+  }
+
+  async function submitEventForReview(eventId) {
+    return submitEventReview(eventId)
   }
 
   async function publishEvent(eventId) {
@@ -1112,11 +1116,8 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     return res?.data || null
   }
 
-  async function syncOrderPaymentStatus(orderId, midtransOrderId = '', transactionStatus = '') {
-    const payload = {
-      ...(midtransOrderId ? { midtrans_order_id: midtransOrderId } : {}),
-      ...(transactionStatus ? { transaction_status: transactionStatus } : {})
-    }
+  async function syncOrderPaymentStatus(orderId, midtransOrderId = '') {
+    const payload = midtransOrderId ? { midtrans_order_id: midtransOrderId } : {}
     const res = await api.post(`/payments/orders/${encodeURIComponent(orderId)}/sync`, payload)
     const data = res?.data || null
     if (data?.order) {
@@ -1134,11 +1135,8 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     return res?.data || null
   }
 
-  async function syncBillingPaymentStatus(txId, midtransOrderId = '', transactionStatus = '') {
-    const payload = {
-      ...(midtransOrderId ? { midtrans_order_id: midtransOrderId } : {}),
-      ...(transactionStatus ? { transaction_status: transactionStatus } : {})
-    }
+  async function syncBillingPaymentStatus(txId, midtransOrderId = '') {
+    const payload = midtransOrderId ? { midtrans_order_id: midtransOrderId } : {}
     const res = await api.post(`/payments/billing/${encodeURIComponent(txId)}/sync`, payload)
     return res?.data || null
   }
@@ -1234,8 +1232,9 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     return res?.data || null
   }
 
-  async function forgotPassword(email) {
-    const res = await api.post('/auth/forgot-password', { email })
+  async function forgotPassword(email, role = 'customer') {
+    const payload = typeof email === 'object' ? email : { email, role }
+    const res = await api.post('/auth/forgot-password', payload)
     return res?.data || null
   }
 
@@ -1305,6 +1304,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     updateEventProfile,
     deleteEvent,
     submitEventReview,
+    submitEventForReview,
     publishEvent,
     unpublishEvent,
     addTask,

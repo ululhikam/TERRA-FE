@@ -94,7 +94,7 @@ async function loadAll() {
         (history.value?.transactions || []).find((t) => t.invoice_number === redirectInvoice || t.id === redirectInvoice)) ||
       pendingInvoice.value
 
-    if (targetTx && targetTx.status !== 'Paid' && Number(targetTx.final_amount_idr || 0) > 0) {
+    if (targetTx && targetTx.status === 'Pending' && Number(targetTx.final_amount_idr || 0) > 0) {
       await handleSyncTx(targetTx.id, {
         silent: !redirectInvoice && !redirectSettled,
         midtransOrderId: redirectOrderId,
@@ -227,7 +227,7 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
       if (attempt > 0) {
         await new Promise((r) => setTimeout(r, attempt === 1 ? 1500 : 2000))
       }
-      res = await store.syncBillingPaymentStatus(txId, midtransOrderId, expectSettled ? 'settlement' : '')
+      res = await store.syncBillingPaymentStatus(txId, midtransOrderId)
       if (res?.transaction?.status === 'Paid' || res?.subscription?.is_active) break
     }
     const refreshed = await store.fetchOrganizerBillingHistory().catch(() => null)
@@ -433,7 +433,13 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
               <td class="px-5 py-3">
                 <span
                   class="rounded-full border border-black px-2.5 py-0.5 text-[10px] font-bold"
-                  :class="tx.status === 'Paid' ? 'bg-[#72a5e4] text-black' : 'bg-amber-100 text-amber-900'"
+                  :class="
+                    tx.status === 'Paid'
+                      ? 'bg-[#72a5e4] text-black'
+                      : ['Expired', 'Cancelled', 'Rejected'].includes(tx.status)
+                        ? 'bg-rose-100 text-rose-800'
+                        : 'bg-amber-100 text-amber-900'
+                  "
                 >
                   {{ tx.status }}
                 </span>
@@ -441,7 +447,7 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
               <td class="px-5 py-3 text-right">
                 <div class="inline-flex items-center justify-end gap-2">
                   <button
-                    v-if="tx.status !== 'Paid' && Number(tx.final_amount_idr || 0) > 0"
+                    v-if="tx.status === 'Pending' && Number(tx.final_amount_idr || 0) > 0"
                     type="button"
                     @click="handlePayTx(tx, { forceNew: false })"
                     :disabled="payingTxId === tx.id || switchingTxId === tx.id"
@@ -451,7 +457,7 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
                     <span>{{ payingTxId === tx.id ? 'Membuka...' : 'Bayar' }}</span>
                   </button>
                   <button
-                    v-if="tx.status !== 'Paid' && Number(tx.final_amount_idr || 0) > 0"
+                    v-if="tx.status === 'Pending' && Number(tx.final_amount_idr || 0) > 0"
                     type="button"
                     @click="handlePayTx(tx, { forceNew: true })"
                     :disabled="payingTxId === tx.id || switchingTxId === tx.id"
@@ -461,7 +467,7 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
                     <span>{{ switchingTxId === tx.id ? 'Mereset...' : 'Ganti Metode' }}</span>
                   </button>
                   <button
-                    v-if="tx.status !== 'Paid' && Number(tx.final_amount_idr || 0) > 0"
+                    v-if="tx.status === 'Pending' && Number(tx.final_amount_idr || 0) > 0"
                     type="button"
                     @click="handleSyncTx(tx.id)"
                     :disabled="syncingTxId === tx.id"
@@ -471,6 +477,9 @@ async function handleSyncTx(txId, { silent = false, midtransOrderId = '', expect
                     <span>Cek</span>
                   </button>
                   <span v-else-if="tx.status === 'Paid'" class="text-[11px] font-bold text-emerald-700">Lunas ✓</span>
+                  <span v-else-if="['Expired', 'Cancelled', 'Rejected'].includes(tx.status)" class="text-[11px] font-semibold text-rose-700">
+                    {{ tx.status }}
+                  </span>
                 </div>
               </td>
             </tr>

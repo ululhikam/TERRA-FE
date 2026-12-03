@@ -1,10 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { Ticket } from 'lucide-vue-next'
 import { formatDate, formatCurrency } from '@/utils/formatters'
-
-const FALLBACK_POSTER =
-  'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800&q=80'
 
 const props = defineProps({
   event: {
@@ -19,9 +17,9 @@ const props = defineProps({
 
 const imgErrored = ref(false)
 
-const posterSrc = computed(() => {
-  if (imgErrored.value) return FALLBACK_POSTER
-  return props.event?.poster_url || props.event?.banner_url || FALLBACK_POSTER
+const imageSrc = computed(() => {
+  if (imgErrored.value) return ''
+  return props.event?.poster_url || props.event?.banner_url || ''
 })
 
 const priceDisplay = computed(() => {
@@ -64,49 +62,68 @@ const venueDisplay = computed(() => {
 <template>
   <RouterLink
     :to="`/events/${event.slug || event.id}`"
-    class="group flex flex-col cursor-pointer transition-all duration-200"
+    class="group flex flex-col cursor-pointer"
   >
-    <!-- Card Thumbnail with Rounded-xl Corners -->
-    <div class="relative aspect-[16/9] w-full rounded-xl overflow-hidden bg-slate-100 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.08)] group-hover:shadow-[0_8px_20px_-4px_rgba(0,0,0,0.14)] transition-all">
+    <!-- 16:9 Thumbnail with TERRA Neo-Brutalist Border & Hover Lift -->
+    <div
+      class="relative aspect-[16/9] w-full overflow-hidden rounded-xl border-[1.5px] border-black bg-[#fafaf9] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[4px_4px_0_#000]"
+    >
       <img
-        :src="posterSrc"
+        v-if="imageSrc"
+        :src="imageSrc"
         :alt="event.title"
         loading="lazy"
         @error="imgErrored = true"
-        class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+        class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
       />
-      <!-- Soft Gradient on bottom of thumbnail for badge clarity -->
-      <div class="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
 
+      <!-- Clean Geometric TERRA Fallback when no banner/poster -->
+      <div
+        v-else
+        class="relative flex h-full w-full items-center justify-center bg-[#0f172a] overflow-hidden"
+      >
+        <div
+          class="absolute inset-0 opacity-20"
+          style="
+            background-image:
+              linear-gradient(to right, rgba(114, 165, 228, 0.35) 1px, transparent 1px),
+              linear-gradient(to bottom, rgba(114, 165, 228, 0.35) 1px, transparent 1px);
+            background-size: 18px 18px;
+          "
+        />
+        <div class="relative z-10 flex h-11 w-11 items-center justify-center rounded-xl border border-black bg-[#72a5e4] text-black shadow-[2px_2px_0_#000]">
+          <Ticket class="h-5 w-5" />
+        </div>
+      </div>
+
+      <!-- Optional Online / Hybrid Format Badge -->
       <span
         v-if="badgeLabel"
-        class="absolute top-2 left-2 rounded-md bg-black/65 backdrop-blur-xs px-2 py-0.5 text-[10px] font-bold text-white tracking-wide"
+        class="absolute top-2 right-2 rounded-md border border-white/20 bg-black/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"
       >
         {{ badgeLabel }}
       </span>
     </div>
 
-    <!-- Card Content Directly Below Image (Borderless Style like Loket) -->
-    <div class="pt-2.5 pb-1 flex-1 flex flex-col justify-between space-y-1">
-      <div>
-        <p class="text-[11px] font-medium text-slate-500 truncate">
-          {{ dateDisplay }}
-        </p>
+    <!-- Borderless Editorial Metadata Below Poster -->
+    <div class="pt-2.5 flex flex-col flex-1">
+      <p class="text-[11px] font-mono font-medium text-slate-500 truncate">
+        {{ dateDisplay }}
+      </p>
 
-        <h3 class="text-[13px] sm:text-[14px] font-bold text-slate-900 leading-snug line-clamp-2 group-hover:text-[#0052cc] transition-colors mt-0.5 min-h-[2.4rem]">
-          {{ event.title }}
-        </h3>
+      <h3 class="mt-0.5 text-[13px] sm:text-sm font-extrabold text-black leading-snug line-clamp-2 group-hover:text-[#3b77c2] transition-colors min-h-[2.4rem]">
+        {{ event.title }}
+      </h3>
 
-        <p class="text-[11.5px] text-slate-500 truncate mt-0.5">
-          {{ venueDisplay }}
-        </p>
-      </div>
+      <p class="mt-1 text-[11px] text-slate-500 truncate">
+        {{ venueDisplay }}
+      </p>
 
-      <div class="pt-2">
-        <p class="text-[10px] font-medium text-slate-400 leading-none">Mulai dari</p>
+      <div class="mt-auto pt-2.5">
+        <p class="text-[10px] font-semibold text-slate-400 leading-none">Mulai dari</p>
         <p
-          class="text-[14px] font-extrabold tracking-tight mt-1"
-          :class="priceDisplay === 'Gratis' ? 'text-emerald-700' : 'text-slate-950'"
+          class="mt-1 text-[13px] sm:text-sm font-black font-mono leading-none"
+          :class="priceDisplay === 'Gratis' ? 'inline-block rounded border border-black/20 bg-[#72a5e4]/25 px-1.5 py-0.5 text-black' : 'text-black'"
         >
           {{ priceDisplay }}
         </p>

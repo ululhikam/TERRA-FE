@@ -460,14 +460,14 @@ async function handleLogout() {
               </RouterLink>
               <RouterLink
                 v-if="hasPermission('Edit Event')"
-                :to="`/dashboard/events/${currentEvent.id}/billing`"
+                to="/dashboard/billing"
                 active-class="bg-[#72a5e4] border border-black text-black font-bold"
                 class="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs text-slate-800 hover:bg-black/5 transition-colors"
                 :class="sidebarCollapsed ? 'lg:justify-center lg:px-0 lg:py-2' : ''"
-                title="Paket & Billing Event"
+                title="Pricing & Langganan"
               >
                 <Crown class="h-3.5 w-3.5 shrink-0 text-black" />
-                <span v-if="!sidebarCollapsed" class="truncate">Paket &amp; Billing</span>
+                <span v-if="!sidebarCollapsed" class="truncate">Pricing &amp; Langganan</span>
               </RouterLink>
             </nav>
           </div>

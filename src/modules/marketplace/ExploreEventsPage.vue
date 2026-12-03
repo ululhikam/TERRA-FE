@@ -1,42 +1,44 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import api from '@/services/api'
 import { formatDate, formatCurrency } from '@/utils/formatters'
 import { updatePageSeo, buildBreadcrumbJsonLd } from '@/utils/seo'
-import EmptyState from '@/components/common/EmptyState.vue'
 import ExploreEventCard from './components/ExploreEventCard.vue'
 import {
   Search,
+  SearchX,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
   X,
   Sparkles,
+  TrendingUp,
   Flame,
-  GraduationCap,
   Calendar,
+  CalendarDays,
+  CalendarRange,
+  Clock,
   MapPin,
   Compass,
   Music,
+  Mic2,
+  Wrench,
+  Presentation,
   Cpu,
-  BookOpen,
-  Briefcase,
-  Users,
+  Trophy,
+  Dumbbell,
   Palette,
-  Globe,
-  Tag,
+  LayoutGrid,
+  Clapperboard,
+  Zap,
   Ticket,
   ShieldCheck,
+  QrCode,
   ArrowRight,
-  Star,
-  Film,
-  Zap,
-  Smile,
-  Newspaper,
+  ArrowUpRight,
   Layers
 } from 'lucide-vue-next'
 
@@ -44,7 +46,6 @@ const FALLBACK_POSTER =
   'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&q=80'
 
 const route = useRoute()
-const authStore = useAuthStore()
 const store = useEventWorkspaceStore()
 
 // ---------------- FILTER & SEARCH STATE (100% PRESERVED) ----------------
@@ -111,7 +112,7 @@ const activeFilterChips = computed(() => {
     chips.push({ key: 'location', label: `Lokasi: ${locationQuery.value.trim()}` })
   }
   if (dateFrom.value || dateTo.value) {
-    chips.push({ key: 'dates', label: `${dateFrom.value || '...'} – ${dateTo.value || '...'}` })
+    chips.push({ key: 'dates', label: `${dateFrom.value || '...'} - ${dateTo.value || '...'}` })
   }
   if (sortBy.value !== 'upcoming') {
     chips.push({ key: 'sort', label: sortBy.value === 'popular' ? 'Urut: Populer' : 'Urut: Terbaru' })
@@ -198,6 +199,12 @@ async function fetchMarketplaceEvents() {
   } finally {
     loading.value = false
   }
+}
+
+function submitSearch() {
+  clearTimeout(debounceTimer)
+  currentPage.value = 1
+  fetchMarketplaceEvents()
 }
 
 // ---------------- DISCOVERY SHELVES HYDRATION ----------------
@@ -333,6 +340,45 @@ const heroSlides = computed(() => {
 
 const currentHeroSlide = computed(() => heroSlides.value[activeSlide.value] || null)
 
+function getHeroDateParts(dateStr) {
+  const d = dateStr ? new Date(dateStr) : null
+  if (!d || Number.isNaN(d.getTime())) {
+    return {
+      weekday: 'SEGERA HADIR',
+      fullDate: 'JADWAL TERBARU',
+      day: '01',
+      month: 'TERRA'
+    }
+  }
+  try {
+    const weekday = new Intl.DateTimeFormat('id-ID', { weekday: 'long' }).format(d).toUpperCase()
+    const fullDate = new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    })
+      .format(d)
+      .toUpperCase()
+    const day = new Intl.DateTimeFormat('id-ID', { day: '2-digit' }).format(d)
+    const month = new Intl.DateTimeFormat('id-ID', { month: 'short' })
+      .format(d)
+      .toUpperCase()
+      .replace('.', '')
+    return { weekday, fullDate, day, month }
+  } catch {
+    return {
+      weekday: 'EVENT',
+      fullDate: formatDate(dateStr).toUpperCase(),
+      day: String(d.getDate()).padStart(2, '0'),
+      month: 'EVT'
+    }
+  }
+}
+
+const currentHeroDate = computed(() =>
+  getHeroDateParts(currentHeroSlide.value?.start_at || currentHeroSlide.value?.start_date)
+)
+
 function nextSlide() {
   if (!heroSlides.value.length) return
   activeSlide.value = (activeSlide.value + 1) % heroSlides.value.length
@@ -381,17 +427,15 @@ const trendingEvents = computed(() => {
   return sorted.slice(0, 3)
 })
 
-const learningEvents = computed(() => {
-  const matched = allDiscoveryEvents.value.filter((e) =>
-    /workshop|edukasi|seminar|teknologi|startup|bisnis|karir/i.test(
-      `${e.category || ''} ${e.title || ''}`
-    )
-  )
-  return (matched.length ? matched : allDiscoveryEvents.value).slice(0, 4)
-})
-
 // ---------------- EVENT2GO SCHEDULE WIDGET ----------------
 const scheduleTab = ref('all')
+
+const scheduleTabs = [
+  { key: 'all', label: 'Semua', icon: Layers },
+  { key: 'today', label: 'Hari Ini', icon: Clock },
+  { key: 'this_week', label: 'Minggu Ini', icon: CalendarRange },
+  { key: 'this_month', label: 'Bulan Ini', icon: Calendar }
+]
 
 function parseEventDate(evt) {
   const raw = evt?.start_at || evt?.start_date
@@ -426,10 +470,10 @@ const scheduleEventsByTab = computed(() => {
   })
 
   return {
-    all: sorted.slice(0, 4),
-    today: (todayList.length ? todayList : sorted).slice(0, 4),
-    this_week: (thisWeek.length ? thisWeek : sorted).slice(0, 4),
-    this_month: (thisMonth.length ? thisMonth : sorted).slice(0, 4)
+    all: sorted.slice(0, 5),
+    today: (todayList.length ? todayList : sorted).slice(0, 5),
+    this_week: (thisWeek.length ? thisWeek : sorted).slice(0, 5),
+    this_month: (thisMonth.length ? thisMonth : sorted).slice(0, 5)
   }
 })
 
@@ -459,67 +503,21 @@ function getCalendarParts(dateStr) {
   }
 }
 
-// ---------------- CATEGORY ICONS (EXACT LOKET APPLIKE ROW) ----------------
-const loketCategories = [
-  {
-    label: 'Konser & Festival',
-    categoryName: 'Musik & Konser',
-    icon: Music,
-    gradient: 'from-amber-400 to-orange-500'
-  },
-  {
-    label: 'Seminar & Talkshow',
-    categoryName: 'Workshop & Edukasi',
-    icon: Users,
-    gradient: 'from-pink-400 to-rose-500'
-  },
-  {
-    label: 'Exhibition & Expo',
-    categoryName: 'Bisnis & Karir',
-    icon: Tag,
-    gradient: 'from-orange-400 to-amber-500'
-  },
-  {
-    label: 'Teater & Seni',
-    categoryName: 'Seni & Desain',
-    icon: Palette,
-    gradient: 'from-purple-500 to-indigo-600'
-  },
-  {
-    label: 'Olahraga & Lari',
-    categoryName: 'Komunitas & Sosial',
-    icon: Zap,
-    gradient: 'from-yellow-400 to-amber-500'
-  },
-  {
-    label: 'Workshop & Kelas',
-    categoryName: 'Workshop & Edukasi',
-    icon: BookOpen,
-    gradient: 'from-sky-400 to-blue-600'
-  },
-  {
-    label: 'Online & Webinar',
-    categoryName: '',
-    format: 'online',
-    icon: Globe,
-    gradient: 'from-blue-500 to-indigo-700'
-  },
-  {
-    label: 'Atraksi & Wisata',
-    categoryName: 'Komunitas & Sosial',
-    icon: Smile,
-    gradient: 'from-rose-400 to-pink-600'
-  },
-  {
-    label: 'Semua Kategori',
-    categoryName: '',
-    showAll: true,
-    icon: Compass,
-    gradient: 'from-orange-500 to-red-500'
-  }
+// ---------------- CATEGORY ICON STRIP (TERRA THEME, ZERO EMOJIS) ----------------
+const terraCategories = [
+  { label: 'Musik', icon: Music, filter: { category: 'Musik & Konser' } },
+  { label: 'Konser', icon: Mic2, filter: { category: 'Musik & Konser' } },
+  { label: 'Workshop', icon: Wrench, filter: { category: 'Workshop & Edukasi' } },
+  { label: 'Seminar', icon: Presentation, filter: { category: 'Bisnis & Karir' } },
+  { label: 'Teknologi', icon: Cpu, filter: { category: 'Teknologi & Startup' } },
+  { label: 'Festival', icon: Sparkles, filter: { category: 'Musik & Konser' } },
+  { label: 'Kompetisi', icon: Trophy, filter: { category: 'Komunitas & Sosial' } },
+  { label: 'Olahraga', icon: Dumbbell, filter: { category: 'Komunitas & Sosial' } },
+  { label: 'Seni & Budaya', icon: Palette, filter: { category: 'Seni & Desain' } },
+  { label: 'Lainnya', icon: LayoutGrid, filter: { showAll: true } }
 ]
 
-// ---------------- LOKÉT SCREEN (SPOTLIGHT 3 POSTERS + 1 BLUE CARD) ----------------
+// ---------------- TERRA SCREEN (3 VERTICAL POSTERS + 1 ANGLED CTA CARD) ----------------
 const screenPosters = computed(() => {
   const merged = [...featuredList.value, ...allDiscoveryEvents.value]
   const seen = new Set()
@@ -540,150 +538,93 @@ const concertEvents = computed(() => {
   return (matched.length ? matched : allDiscoveryEvents.value).slice(0, 4)
 })
 
-const attractionEvents = computed(() => {
+const funEvents = computed(() => {
   const matched = allDiscoveryEvents.value.filter((e) =>
-    /atraksi|hiburan|wisata|game|expo|komunitas/i.test(`${e.category || ''} ${e.title || ''}`)
+    /atraksi|hiburan|wisata|game|expo|komunitas|workshop|teknologi/i.test(
+      `${e.category || ''} ${e.title || ''}`
+    )
   )
   if (matched.length >= 2) return matched.slice(0, 4)
-  return allDiscoveryEvents.value.slice(1, 5)
+  return allDiscoveryEvents.value.slice(0, 4)
 })
-
-const hypeEvents = computed(() => {
-  return allDiscoveryEvents.value.slice(2, 6)
-})
-
-// ---------------- CITY CARDS (WITH LANDMARK ILLUSTRATIONS) ----------------
-const cityConfig = [
-  { label: 'DKI Jakarta', query: 'Jakarta', landmark: 'monas' },
-  { label: 'Kota Yogyakarta', query: 'Yogyakarta', landmark: 'tugu' },
-  { label: 'Bandung', query: 'Bandung', landmark: 'sate' },
-  { label: 'Kota Surabaya', query: 'Surabaya', landmark: 'sura' },
-  { label: 'Kuala Lumpur', query: 'Bali', landmark: 'kl' }
-]
-
-const cityCards = computed(() =>
-  cityConfig.map((c) => {
-    const qLower = c.query.toLowerCase()
-    const count = allDiscoveryEvents.value.filter((e) =>
-      `${e.location_name || ''} ${e.address || ''}`.toLowerCase().includes(qLower)
-    ).length
-    return { ...c, count }
-  })
-)
-
-// ---------------- BACAAN SERU! (EDITORIAL CARDS) ----------------
-const blogCards = [
-  {
-    badge: 'PROMO',
-    headline: 'Harga Spesial — Diskon Tiket Early Bird Hingga 75% di TERRA Deals!',
-    bg: 'bg-[#152955] text-white',
-    img: 'https://images.unsplash.com/photo-1501386761578-eac5c94b800a?w=600&q=80',
-    title: 'Tips Berburu Tiket Konser Murah & Aman di Platform TERRA',
-    link: '/pricing'
-  },
-  {
-    badge: 'TIPS',
-    headline: 'Panduan Praktis Nonton Konser & Festival Musik Tahun 2026',
-    bg: 'bg-[#1e5cb3] text-white',
-    img: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&q=80',
-    title: 'Barang Wajib Bawa & Aturan Fast-Lane QR Code di Gate',
-    link: '/events'
-  },
-  {
-    badge: 'STUDIO',
-    headline: 'Ingin Buat Event Sendiri? Aktifkan 13 Modul Mulai Rp 50rb/Bln!',
-    bg: 'bg-[#f59e0b] text-slate-950',
-    img: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=80',
-    title: 'Solusi Lengkap Manajemen Tiket, Finansial RAB & Gate Scanner EO',
-    link: '/pricing'
-  }
-]
 </script>
 
 <template>
-  <div class="bg-white min-h-screen text-slate-900 pb-16">
+  <div class="min-h-screen text-slate-900">
     <!-- =================================================================== -->
-    <!-- 1. SLIM CLEAN SEARCH & FILTER BAR (TOP OF PAGE)                     -->
+    <!-- 1. COMPACT STICKY SEARCH & FILTER BAR                               -->
     <!-- =================================================================== -->
-    <div class="border-b border-slate-100 bg-white sticky top-16 z-30 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
-      <div id="explore-catalog-anchor" class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-3">
+    <div class="sticky top-16 z-30 border-b border-black bg-[#fafaf9]/95 backdrop-blur-md">
+      <div id="explore-catalog-anchor" class="mx-auto max-w-[1080px] px-4 sm:px-6 lg:px-8 py-2.5">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <!-- Search Input with Loket-style Pill Shape -->
-          <div class="relative flex-1">
-            <Search class="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <!-- Search Pill -->
+          <form @submit.prevent="submitSearch" class="relative flex-1 flex items-center">
+            <Search class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
             <input
               v-model="search"
               type="text"
-              placeholder="Cari event, artis, festival, atau kota di sini..."
-              class="w-full rounded-full border border-slate-200 bg-slate-50/80 pl-10 pr-9 py-2 text-xs sm:text-[13px] text-slate-900 placeholder:text-slate-400 focus:border-[#0052cc] focus:bg-white focus:outline-hidden transition-all"
+              placeholder="Cari event, artis, festival, atau kota di TERRA..."
+              class="w-full rounded-full border-[1.5px] border-black bg-white pl-10 pr-24 py-1.5 text-xs sm:text-[13px] text-black placeholder:text-slate-400 focus:border-black focus:bg-white focus:outline-hidden"
             />
             <button
               v-if="search"
               type="button"
               @click="search = ''"
               aria-label="Hapus pencarian"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              class="absolute right-16 top-1/2 -translate-y-1/2 text-slate-400 hover:text-black cursor-pointer"
             >
               <X class="h-3.5 w-3.5" />
             </button>
-          </div>
+            <button
+              type="submit"
+              class="absolute right-1 top-1/2 -translate-y-1/2 rounded-full border border-black bg-black px-3 py-1 text-[11px] font-bold text-white hover:bg-[#72a5e4] hover:text-black transition-colors cursor-pointer"
+            >
+              Cari
+            </button>
+          </form>
 
           <!-- Quick Filters -->
-          <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 [scrollbar-width:none]">
+          <div class="flex items-center gap-2 overflow-x-auto pb-0.5 sm:pb-0 [scrollbar-width:none]">
             <div class="relative shrink-0">
               <select
                 v-model="selectedCategory"
                 aria-label="Filter Kategori"
-                class="terra-select rounded-full border border-slate-200 bg-white px-3.5 py-1.5 pr-7 text-xs font-medium text-slate-700 hover:border-slate-300 focus:border-[#0052cc] focus:outline-hidden appearance-none cursor-pointer"
+                class="terra-select rounded-full border-[1.5px] border-black bg-white px-3.5 py-1.5 pr-7 text-xs font-bold text-black hover:bg-[#72a5e4]/15 focus:outline-hidden appearance-none cursor-pointer"
               >
                 <option value="">Semua Kategori</option>
                 <option v-for="c in store.categories" :key="c.id" :value="c.name">{{ c.name }}</option>
               </select>
-              <ChevronDown class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-            </div>
-
-            <div class="relative shrink-0">
-              <select
-                v-model="selectedFormat"
-                aria-label="Filter Format"
-                class="terra-select rounded-full border border-slate-200 bg-white px-3.5 py-1.5 pr-7 text-xs font-medium text-slate-700 hover:border-slate-300 focus:border-[#0052cc] focus:outline-hidden appearance-none cursor-pointer"
-              >
-                <option value="">Format</option>
-                <option value="offline">Offline</option>
-                <option value="online">Online</option>
-                <option value="hybrid">Hybrid</option>
-              </select>
-              <ChevronDown class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <ChevronDown class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-black" />
             </div>
 
             <div class="relative shrink-0">
               <select
                 v-model="sortBy"
                 aria-label="Urutkan"
-                class="terra-select rounded-full border border-slate-200 bg-white px-3.5 py-1.5 pr-7 text-xs font-medium text-slate-700 hover:border-slate-300 focus:border-[#0052cc] focus:outline-hidden appearance-none cursor-pointer"
+                class="terra-select rounded-full border-[1.5px] border-black bg-white px-3.5 py-1.5 pr-7 text-xs font-bold text-black hover:bg-[#72a5e4]/15 focus:outline-hidden appearance-none cursor-pointer"
               >
                 <option value="upcoming">Terdekat</option>
                 <option value="popular">Populer</option>
                 <option value="newest">Terbaru</option>
               </select>
-              <ChevronDown class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <ChevronDown class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-black" />
             </div>
 
             <button
               type="button"
               @click="advancedFiltersOpen = !advancedFiltersOpen"
-              class="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer shrink-0"
+              class="luxury-pill inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-black px-3.5 py-1.5 text-xs font-bold cursor-pointer shrink-0"
               :class="
                 advancedFiltersOpen || activeFilterCount > 0
-                  ? 'border-[#0052cc] bg-[#0052cc]/10 text-[#0052cc]'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'bg-[#72a5e4] text-black shadow-[2px_2px_0_#000]'
+                  : 'bg-white text-black hover:bg-[#72a5e4]/20'
               "
             >
               <SlidersHorizontal class="h-3 w-3" />
               <span>Filter</span>
               <span
                 v-if="activeFilterCount > 0"
-                class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#0052cc] text-[9px] font-bold text-white"
+                class="inline-flex h-4 w-4 items-center justify-center rounded-full border border-black bg-black text-[9px] font-bold text-[#72a5e4]"
               >
                 {{ activeFilterCount }}
               </span>
@@ -691,59 +632,73 @@ const blogCards = [
           </div>
         </div>
 
-        <!-- Advanced Filter Tray -->
+        <!-- Expandable Advanced Filter Tray -->
         <div
           v-if="advancedFiltersOpen"
-          class="pt-3 mt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-center"
+          class="pt-3 mt-2.5 border-t border-black/15 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-center"
         >
+          <div class="relative">
+            <select
+              v-model="selectedFormat"
+              aria-label="Filter Format"
+              class="terra-select w-full rounded-full border border-black bg-white px-3.5 py-1.5 pr-7 text-xs font-semibold text-black focus:outline-hidden appearance-none cursor-pointer"
+            >
+              <option value="">Semua Format</option>
+              <option value="offline">Offline</option>
+              <option value="online">Online</option>
+              <option value="hybrid">Hybrid</option>
+            </select>
+            <ChevronDown class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-black" />
+          </div>
+
           <div class="relative">
             <select
               v-model="selectedPriceType"
               aria-label="Filter Harga"
-              class="terra-select w-full rounded-full border border-slate-200 bg-white px-3.5 py-1.5 pr-7 text-xs text-slate-700 focus:border-[#0052cc] focus:outline-hidden appearance-none cursor-pointer"
+              class="terra-select w-full rounded-full border border-black bg-white px-3.5 py-1.5 pr-7 text-xs font-semibold text-black focus:outline-hidden appearance-none cursor-pointer"
             >
               <option value="">Semua Harga</option>
               <option value="free">Gratis</option>
               <option value="paid">Berbayar</option>
             </select>
-            <ChevronDown class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+            <ChevronDown class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-black" />
           </div>
 
           <input
             v-model="locationQuery"
             type="text"
             placeholder="Kota / Lokasi..."
-            class="w-full rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0052cc] focus:outline-hidden"
+            class="w-full rounded-full border border-black bg-white px-3.5 py-1.5 text-xs text-black placeholder:text-slate-400 focus:outline-hidden"
           />
 
-          <label class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-700">
-            <span class="text-[10px] font-bold text-slate-400">Dari:</span>
-            <input v-model="dateFrom" type="date" class="w-full bg-transparent text-xs text-slate-900 focus:outline-hidden" />
+          <label class="flex items-center gap-1.5 rounded-full border border-black bg-white px-3 py-1 text-xs text-black">
+            <span class="text-[10px] font-bold text-slate-500">Dari:</span>
+            <input v-model="dateFrom" type="date" class="w-full bg-transparent text-xs text-black focus:outline-hidden" />
           </label>
 
-          <label class="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-700">
-            <span class="text-[10px] font-bold text-slate-400">Sampai:</span>
-            <input v-model="dateTo" type="date" class="w-full bg-transparent text-xs text-slate-900 focus:outline-hidden" />
+          <label class="flex items-center gap-1.5 rounded-full border border-black bg-white px-3 py-1 text-xs text-black">
+            <span class="text-[10px] font-bold text-slate-500">Sampai:</span>
+            <input v-model="dateTo" type="date" class="w-full bg-transparent text-xs text-black focus:outline-hidden" />
           </label>
 
           <button
             type="button"
             @click="resetFilters"
-            class="rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 px-4 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
+            class="rounded-full border border-black bg-black hover:bg-[#72a5e4] hover:text-black px-4 py-1.5 text-xs font-bold text-white transition-colors cursor-pointer"
           >
             Reset Filter
           </button>
         </div>
 
-        <!-- Filter Chips -->
+        <!-- Active Filter Chips -->
         <div v-if="activeFilterChips.length" class="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
-          <span class="text-slate-400 font-medium text-[11px]">Filter aktif:</span>
+          <span class="text-slate-500 font-semibold text-[11px]">Filter aktif:</span>
           <button
             v-for="chip in activeFilterChips"
             :key="chip.key"
             type="button"
             @click="clearFilterChip(chip.key)"
-            class="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 text-[#0052cc] px-2.5 py-0.5 text-[11px] font-semibold hover:bg-blue-100 cursor-pointer"
+            class="inline-flex items-center gap-1 rounded-full border border-black bg-[#72a5e4]/25 px-2.5 py-0.5 text-[11px] font-bold text-black hover:bg-[#72a5e4]/45 cursor-pointer"
           >
             <span>{{ chip.label }}</span>
             <X class="h-3 w-3" />
@@ -751,7 +706,7 @@ const blogCards = [
           <button
             type="button"
             @click="resetFilters"
-            class="text-[11px] font-bold text-slate-500 hover:text-slate-900 underline ml-1 cursor-pointer"
+            class="text-[11px] font-bold text-black hover:text-[#3b77c2] underline ml-1 cursor-pointer"
           >
             Hapus Semua
           </button>
@@ -760,42 +715,100 @@ const blogCards = [
     </div>
 
     <!-- =================================================================== -->
-    <!-- 2. HERO CAROUSEL BANNER (ASPECT RATIO MATCHING LOKET HERO)          -->
+    <!-- 2. FULL-BLEED CINEMATIC HERO CAROUSEL (REFERENCE-MATCHED LAYOUT)    -->
     <!-- =================================================================== -->
-    <div v-if="!isFilterActive" class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-5">
-      <div
-        class="relative w-full rounded-2xl overflow-hidden bg-slate-950 shadow-md group"
-        @mouseenter="heroPaused = true"
-        @mouseleave="heroPaused = false"
-      >
-        <!-- Slide Visual -->
-        <div
-          v-if="currentHeroSlide"
-          class="relative h-[180px] sm:h-[260px] lg:h-[310px] w-full overflow-hidden"
-        >
-          <img
-            :src="currentHeroSlide.banner_url || currentHeroSlide.poster_url || FALLBACK_POSTER"
-            :alt="currentHeroSlide.title"
-            class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-102"
-          />
-          <!-- Gentle gradient for readability -->
-          <div class="absolute inset-0 bg-gradient-to-r from-black/85 via-black/40 to-transparent" />
+    <section
+      v-if="!isFilterActive"
+      class="relative w-full overflow-hidden border-b-2 border-black bg-[#090d16] h-[270px] sm:h-[340px] lg:h-[400px] group"
+      @mouseenter="heroPaused = true"
+      @mouseleave="heroPaused = false"
+    >
+      <template v-if="currentHeroSlide">
+        <!-- Full-Bleed Event Poster/Banner Image -->
+        <img
+          :src="currentHeroSlide.banner_url || currentHeroSlide.poster_url || FALLBACK_POSTER"
+          :alt="currentHeroSlide.title"
+          class="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.02]"
+        />
 
-          <!-- Banner Content -->
-          <div class="absolute inset-0 flex flex-col justify-center p-6 sm:p-10 max-w-xl text-white space-y-2.5">
-            <span class="inline-flex items-center gap-1 rounded-md bg-[#0052cc] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white w-fit">
-              {{ currentHeroSlide.category || 'Featured Event' }}
-            </span>
-            <h2 class="text-xl sm:text-3xl font-extrabold text-white leading-tight line-clamp-2">
-              {{ currentHeroSlide.title }}
-            </h2>
-            <p class="text-xs sm:text-sm text-slate-300 truncate">
-              {{ formatDate(currentHeroSlide.start_date || currentHeroSlide.start_at) }} • {{ currentHeroSlide.location_name || 'Online' }}
+        <!-- Atmospheric Stage Vignette + Subtle TERRA Grid & Cobalt Spotlight -->
+        <div class="absolute inset-0 bg-gradient-to-r from-[#090d16]/92 via-[#090d16]/55 to-[#090d16]/90" />
+        <div
+          class="pointer-events-none absolute inset-0"
+          style="
+            background: radial-gradient(circle at 50% 30%, rgba(114, 165, 228, 0.24), transparent 58%);
+          "
+        />
+        <div
+          class="pointer-events-none absolute inset-0 opacity-15"
+          style="
+            background-image:
+              linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+              linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+            background-size: 36px 36px;
+          "
+        />
+
+        <!-- Balanced 3-Zone Editorial Stage Composition -->
+        <div class="relative z-10 mx-auto flex h-full max-w-[1080px] items-center justify-between gap-6 px-10 sm:px-14 pb-12">
+          <!-- Left Zone: Eyebrow + Big Display Title + Venue Subtitle -->
+          <div class="max-w-md min-w-0">
+            <p class="font-mono text-[10px] sm:text-xs font-bold uppercase tracking-[0.22em] text-[#72a5e4] truncate">
+              TERRA OFFICIAL • {{ currentHeroSlide.category || 'EVENT UNGGULAN' }}
             </p>
-            <div class="pt-2">
+            <h1 class="mt-2 text-2xl sm:text-4xl lg:text-[42px] font-black uppercase leading-[1.03] tracking-tight text-white line-clamp-2">
+              {{ currentHeroSlide.title }}
+            </h1>
+            <p class="mt-2 text-xs sm:text-sm font-medium text-slate-300 line-clamp-1">
+              {{ currentHeroSlide.organization_name || currentHeroSlide.venue_name || currentHeroSlide.location_name || 'Event Resmi TERRA' }}
+            </p>
+
+            <!-- Compact Mobile Date + CTA -->
+            <div class="mt-3.5 flex sm:hidden items-center gap-2.5 flex-wrap">
+              <span class="rounded-full border border-white/25 bg-black/50 px-2.5 py-1 font-mono text-[10px] font-bold text-white">
+                {{ formatDate(currentHeroSlide.start_at || currentHeroSlide.start_date) }}
+              </span>
               <RouterLink
                 :to="`/events/${currentHeroSlide.slug || currentHeroSlide.id}`"
-                class="inline-flex items-center gap-2 rounded-full bg-white text-slate-950 hover:bg-slate-100 px-5 py-2 text-xs font-bold shadow-md transition-colors"
+                class="luxury-pill inline-flex items-center gap-1 rounded-full border border-black bg-[#72a5e4] px-3.5 py-1 text-[11px] font-black text-black shadow-[2px_2px_0_#000]"
+              >
+                <span>Beli Tiket</span>
+                <ArrowRight class="h-3 w-3" />
+              </RouterLink>
+            </div>
+          </div>
+
+          <!-- Center Focal Emblem (Date Crest inspired by reference center stage emblem) -->
+          <div class="hidden lg:flex flex-col items-center justify-center shrink-0 select-none">
+            <div class="flex flex-col items-center justify-center rounded-2xl border border-[#72a5e4]/40 bg-black/35 px-7 py-4 backdrop-blur-xs shadow-[0_0_40px_rgba(114,165,228,0.2)]">
+              <span class="font-editorial text-6xl xl:text-7xl text-white/95 leading-none drop-shadow-[0_0_24px_rgba(114,165,228,0.55)]">
+                {{ currentHeroDate.day }}
+              </span>
+              <span class="font-mono text-[11px] font-bold tracking-[0.28em] text-[#72a5e4] uppercase mt-1">
+                {{ currentHeroDate.month }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Right Zone: Weekday / Full Date / Venue / CTA -->
+          <div class="hidden sm:flex flex-col items-end text-right max-w-xs shrink-0">
+            <span class="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#72a5e4]">
+              {{ currentHeroDate.weekday }}
+            </span>
+            <p class="mt-0.5 text-lg lg:text-2xl font-black uppercase tracking-wide text-white leading-tight">
+              {{ currentHeroDate.fullDate }}
+            </p>
+            <p class="mt-1 text-xs lg:text-sm font-bold uppercase tracking-wider text-slate-200 line-clamp-2">
+              {{ currentHeroSlide.venue_name || currentHeroSlide.location_name || 'ONLINE EVENT' }}
+            </p>
+
+            <div class="mt-4 flex items-center gap-3">
+              <span class="font-mono text-xs font-bold text-white/90">
+                {{ getPriceDisplay(currentHeroSlide) }}
+              </span>
+              <RouterLink
+                :to="`/events/${currentHeroSlide.slug || currentHeroSlide.id}`"
+                class="luxury-pill inline-flex items-center gap-1.5 rounded-full border border-black bg-[#72a5e4] px-4 py-1.5 text-xs font-black text-black shadow-[3px_3px_0_#000] hover:bg-white transition-colors"
               >
                 <span>Beli Tiket</span>
                 <ArrowRight class="h-3.5 w-3.5" />
@@ -803,148 +816,197 @@ const blogCards = [
             </div>
           </div>
         </div>
+      </template>
 
-        <!-- Floating Pill at Center Bottom (Matching Loket Hero LinkAja Pill) -->
-        <div class="absolute bottom-3 inset-x-0 flex items-center justify-center pointer-events-none">
-          <RouterLink
-            to="/pricing"
-            class="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur-md px-4 py-1.5 text-[11px] font-bold text-slate-800 shadow-md hover:bg-white transition-colors"
-          >
-            <span class="text-[#0052cc]">Point-Free Tickets:</span>
-            <span>Beli tiket resmi atau buat event gratis di TERRA</span>
-            <ChevronRight class="h-3.5 w-3.5 text-[#0052cc]" />
-          </RouterLink>
-        </div>
-
-        <!-- Carousel Nav Buttons -->
-        <button
-          v-if="heroSlides.length > 1"
-          type="button"
-          @click="prevSlide"
-          aria-label="Slide sebelumnya"
-          class="absolute left-3 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-white/80 hover:bg-white text-slate-800 flex items-center justify-center shadow-md transition-colors cursor-pointer"
-        >
-          <ChevronLeft class="h-4 w-4" />
-        </button>
-        <button
-          v-if="heroSlides.length > 1"
-          type="button"
-          @click="nextSlide"
-          aria-label="Slide berikutnya"
-          class="absolute right-3 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-white/80 hover:bg-white text-slate-800 flex items-center justify-center shadow-md transition-colors cursor-pointer"
-        >
-          <ChevronRight class="h-4 w-4" />
-        </button>
-
-        <!-- Slide Dots -->
-        <div
-          v-if="heroSlides.length > 1"
-          class="absolute top-4 right-5 flex items-center gap-1.5"
-        >
-          <button
-            v-for="(slide, idx) in heroSlides"
-            :key="slide.id"
-            type="button"
-            @click="goToSlide(idx)"
-            class="h-1.5 rounded-full transition-all cursor-pointer"
-            :class="idx === activeSlide ? 'w-5 bg-white' : 'w-1.5 bg-white/50'"
-          />
-        </div>
+      <!-- Hero Loading Fallback -->
+      <div
+        v-else
+        class="relative z-10 mx-auto flex h-full max-w-[1080px] flex-col items-center justify-center px-6 text-center text-white"
+      >
+        <p class="font-mono text-xs font-bold uppercase tracking-[0.22em] text-[#72a5e4]">
+          TERRA MARKETPLACE
+        </p>
+        <h1 class="mt-2 text-2xl sm:text-4xl font-black tracking-tight">
+          Temukan Event &amp; Tiket Resmi Pilihanmu
+        </h1>
       </div>
-    </div>
+
+      <!-- Left & Right Carousel Arrows -->
+      <button
+        v-if="heroSlides.length > 1"
+        type="button"
+        @click="prevSlide"
+        aria-label="Slide sebelumnya"
+        class="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white backdrop-blur-sm hover:border-black hover:bg-[#72a5e4] hover:text-black transition-all cursor-pointer"
+      >
+        <ChevronLeft class="h-4 w-4" />
+      </button>
+      <button
+        v-if="heroSlides.length > 1"
+        type="button"
+        @click="nextSlide"
+        aria-label="Slide berikutnya"
+        class="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white backdrop-blur-sm hover:border-black hover:bg-[#72a5e4] hover:text-black transition-all cursor-pointer"
+      >
+        <ChevronRight class="h-4 w-4" />
+      </button>
+
+      <!-- Bottom-Left Pagination Dots (Matching Reference Position) -->
+      <div
+        v-if="heroSlides.length > 1"
+        class="absolute bottom-4 left-4 sm:left-8 z-20 flex items-center gap-1.5"
+      >
+        <button
+          v-for="(slide, idx) in heroSlides"
+          :key="slide.id"
+          type="button"
+          :aria-label="`Pilih slide ${idx + 1}`"
+          @click="goToSlide(idx)"
+          class="h-1.5 rounded-full transition-all cursor-pointer"
+          :class="idx === activeSlide ? 'w-5 bg-[#72a5e4]' : 'w-1.5 bg-white/40 hover:bg-white/75'"
+        />
+      </div>
+
+      <!-- Centered Floating White Bottom Pill Bar -->
+      <div class="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 max-w-[92vw]">
+        <RouterLink
+          to="/organizer/register"
+          class="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-black bg-white/95 px-3 sm:px-4 py-1.5 text-[11px] sm:text-xs font-bold text-black shadow-[3px_3px_0_#000] hover:-translate-y-0.5 transition-all whitespace-nowrap"
+        >
+          <span class="hidden sm:inline">Buat Event atau Jual Tiket Resmi di</span>
+          <span class="sm:hidden">Kelola Event di</span>
+          <span class="inline-flex items-center gap-1 rounded-md border border-black bg-[#72a5e4] px-2 py-0.5 text-[10px] sm:text-[11px] font-black text-black">
+            <Ticket class="h-3 w-3" />
+            <span>TERRA Studio</span>
+            <ArrowUpRight class="h-3 w-3" />
+          </span>
+        </RouterLink>
+      </div>
+    </section>
 
     <!-- =================================================================== -->
-    <!-- MAIN CONTENT CONTAINER                                              -->
+    <!-- 3. MAIN CONTENT CONTAINER                                           -->
     <!-- =================================================================== -->
-    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 mt-8">
+    <div class="mx-auto max-w-[1080px] px-4 sm:px-6 lg:px-8 pt-8 pb-16">
       <!-- ----------------------------------------------------------------- -->
-      <!-- A. SEARCH RESULTS VIEW (WHEN SEARCH/FILTER IS ACTIVE)             -->
+      <!-- A. FILTERED CATALOG VIEW                                          -->
       <!-- ----------------------------------------------------------------- -->
       <div v-if="isFilterActive" class="space-y-6">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center justify-between border-b border-black/15 pb-3">
           <div>
-            <h1 class="text-xl font-bold text-slate-900">
+            <h1 class="text-xl font-black text-black">
               Hasil Pencarian Acara
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">
-              Menampilkan <span class="font-bold text-slate-900">{{ totalCount }}</span> event
+              Menampilkan <span class="font-bold text-black">{{ totalCount }}</span> event
             </p>
           </div>
           <button
             type="button"
             @click="resetFilters"
-            class="inline-flex items-center gap-1 text-xs font-bold text-[#0052cc] hover:underline cursor-pointer"
+            class="inline-flex items-center gap-1 rounded-full border border-black bg-white px-3.5 py-1.5 text-xs font-bold text-black hover:bg-[#72a5e4] transition-colors cursor-pointer"
           >
+            <ChevronLeft class="h-3.5 w-3.5" />
             <span>Kembali ke Jelajah</span>
           </button>
         </div>
 
-        <div v-if="loading && !items.length" class="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+        <!-- Skeleton Grid -->
+        <div v-if="loading && !items.length" class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
           <div v-for="n in 8" :key="n" class="space-y-2 animate-pulse">
-            <div class="aspect-[16/9] rounded-xl bg-slate-200" />
+            <div class="aspect-[16/9] rounded-xl border border-black/20 bg-slate-200" />
             <div class="h-3 w-1/3 bg-slate-200 rounded" />
             <div class="h-4 w-full bg-slate-200 rounded" />
             <div class="h-3 w-1/2 bg-slate-200 rounded" />
           </div>
         </div>
 
+        <!-- Results Grid -->
         <div v-else-if="items.length" class="space-y-8">
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             <ExploreEventCard v-for="evt in items" :key="evt.id" :event="evt" />
           </div>
 
-          <!-- Pagination -->
+          <!-- TERRA Pagination -->
           <div v-if="totalPages > 1" class="flex items-center justify-center gap-3 pt-4 text-xs">
             <button
               type="button"
               :disabled="currentPage <= 1"
               @click="currentPage--"
-              class="rounded-full border border-slate-200 bg-white px-4 py-2 font-bold text-slate-700 disabled:opacity-40 cursor-pointer hover:bg-slate-50"
+              class="rounded-full border-[1.5px] border-black bg-white px-4 py-1.5 font-bold text-black disabled:opacity-40 cursor-pointer hover:bg-[#72a5e4] transition-colors"
             >
               Sebelumnya
             </button>
-            <span class="font-bold text-slate-900">
+            <span class="font-mono font-bold text-black">
               Halaman {{ currentPage }} / {{ totalPages }}
             </span>
             <button
               type="button"
               :disabled="currentPage >= totalPages"
               @click="currentPage++"
-              class="rounded-full border border-slate-200 bg-white px-4 py-2 font-bold text-slate-700 disabled:opacity-40 cursor-pointer hover:bg-slate-50"
+              class="rounded-full border-[1.5px] border-black bg-white px-4 py-1.5 font-bold text-black disabled:opacity-40 cursor-pointer hover:bg-[#72a5e4] transition-colors"
             >
               Berikutnya
             </button>
           </div>
         </div>
 
-        <EmptyState
+        <!-- Empty Filtered State (No Emoji) -->
+        <div
           v-else
-          title="Tidak ada event ditemukan"
-          description="Coba ubah kata kunci atau bersihkan filter Anda."
-        />
+          class="rounded-2xl border-2 border-black bg-white p-10 text-center shadow-[4px_4px_0_#000] max-w-lg mx-auto"
+        >
+          <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-black bg-[#72a5e4] text-black shadow-[2px_2px_0_#000]">
+            <SearchX class="h-6 w-6" />
+          </div>
+          <h3 class="mt-4 text-lg font-black text-black">
+            Tidak ada event ditemukan
+          </h3>
+          <p class="mt-1 text-xs text-slate-600">
+            Coba ubah kata kunci pencarian atau bersihkan filter yang aktif.
+          </p>
+          <button
+            type="button"
+            @click="resetFilters"
+            class="luxury-pill mt-5 inline-flex items-center gap-1.5 rounded-full border border-black bg-black px-5 py-2 text-xs font-bold text-white hover:bg-[#72a5e4] hover:text-black cursor-pointer"
+          >
+            <span>Reset Semua Filter</span>
+          </button>
+        </div>
       </div>
 
       <!-- ----------------------------------------------------------------- -->
-      <!-- B. DEFAULT LOKET-INSPIRED MULTI-SHELF DISCOVERY VIEW              -->
+      <!-- B. DISCOVERY MODE (REFERENCE SECTION ORDER, TERRA THEME)          -->
       <!-- ----------------------------------------------------------------- -->
       <div v-else class="space-y-12">
-        <!-- 1. EVENT SERU UNTUKMU -->
+        <!-- SECTION 1: EVENT SERU UNTUKMU -->
         <section class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-[17px] sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span class="text-[#0052cc] font-extrabold">&gt;</span>
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="flex items-center gap-2.5 text-base sm:text-lg font-black text-black">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg border border-black bg-[#72a5e4] text-black shadow-[2px_2px_0_#000]">
+                <Compass class="h-4 w-4" />
+              </span>
               <span>Event Seru Untukmu</span>
             </h2>
             <button
               type="button"
               @click="applyQuickFilter({ resetFirst: true, showAll: true })"
-              class="text-xs font-bold text-[#0052cc] hover:underline cursor-pointer"
+              class="inline-flex items-center gap-1 text-xs font-bold text-black hover:text-[#3b77c2] cursor-pointer"
             >
-              Lihat Semua &gt;
+              <span>Lihat Semua</span>
+              <ChevronRight class="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+          <div v-if="discoveryLoading && !recommendedEvents.length" class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            <div v-for="n in 4" :key="n" class="space-y-2 animate-pulse">
+              <div class="aspect-[16/9] rounded-xl border border-black/20 bg-slate-200" />
+              <div class="h-3 w-1/3 bg-slate-200 rounded" />
+              <div class="h-4 w-full bg-slate-200 rounded" />
+            </div>
+          </div>
+
+          <div v-else class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             <ExploreEventCard
               v-for="evt in recommendedEvents"
               :key="`rec-${evt.id}`"
@@ -953,190 +1015,215 @@ const blogCards = [
           </div>
         </section>
 
-        <!-- 2. LAGI TRENDING (3 WIDE BANNER CARDS) -->
+        <!-- SECTION 2: LAGI TRENDING (3 WIDE 16:9 BANNERS) -->
         <section v-if="trendingEvents.length" class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-[17px] sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span class="text-amber-500 font-extrabold">&gt;</span>
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="flex items-center gap-2.5 text-base sm:text-lg font-black text-black">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg border border-black bg-black text-[#72a5e4] shadow-[2px_2px_0_#72a5e4]">
+                <TrendingUp class="h-4 w-4" />
+              </span>
               <span>Lagi Trending</span>
             </h2>
             <button
               type="button"
               @click="applyQuickFilter({ resetFirst: true, sort: 'popular' })"
-              class="text-xs font-bold text-[#0052cc] hover:underline cursor-pointer"
+              class="inline-flex items-center gap-1 text-xs font-bold text-black hover:text-[#3b77c2] cursor-pointer"
             >
-              Lihat Semua &gt;
+              <span>Lihat Semua</span>
+              <ChevronRight class="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
             <RouterLink
               v-for="(evt, idx) in trendingEvents"
               :key="`trend-${evt.id}`"
               :to="`/events/${evt.slug || evt.id}`"
-              class="group cursor-pointer space-y-2"
+              class="group cursor-pointer space-y-2.5"
             >
-              <div class="relative aspect-[16/9] w-full rounded-xl overflow-hidden bg-slate-100 shadow-xs group-hover:shadow-md transition-shadow">
+              <div class="relative aspect-[16/9] w-full overflow-hidden rounded-xl border-[1.5px] border-black bg-[#0f172a] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[4px_4px_0_#000]">
                 <img
                   :src="evt.banner_url || evt.poster_url || FALLBACK_POSTER"
                   :alt="evt.title"
                   loading="lazy"
-                  class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
+                <span class="absolute top-2.5 left-2.5 rounded-md border border-black bg-[#72a5e4] px-2 py-0.5 font-mono text-[10px] font-black text-black shadow-[2px_2px_0_#000]">
+                  #0{{ idx + 1 }}
+                </span>
               </div>
+
               <div class="space-y-1">
-                <h3 class="text-sm font-bold text-slate-900 line-clamp-1 group-hover:text-[#0052cc] transition-colors">
+                <h3 class="text-sm font-extrabold text-black line-clamp-1 group-hover:text-[#3b77c2] transition-colors">
                   {{ evt.title }}
                 </h3>
-                <div class="flex items-center gap-1.5 text-xs text-amber-600 font-semibold">
-                  <Star class="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                  <Flame class="h-3.5 w-3.5 text-[#3b77c2]" />
                   <span>Trending #{{ idx + 1 }}</span>
-                  <span class="text-slate-400 font-normal ml-1">• {{ getPriceDisplay(evt) }}</span>
+                  <span class="text-slate-400 font-normal">•</span>
+                  <span class="font-mono text-black">{{ getPriceDisplay(evt) }}</span>
                 </div>
               </div>
             </RouterLink>
           </div>
         </section>
 
-        <!-- 3. PROGRAM BELAJAR TERPOPULER (WORKSHOP / EDUKASI) -->
-        <section v-if="learningEvents.length" class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-[17px] sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span class="text-[#0052cc] font-extrabold">&gt;</span>
-              <span>Program Belajar Terpopuler</span>
-            </h2>
-            <button
-              type="button"
-              @click="applyQuickFilter({ resetFirst: true, category: 'Workshop & Edukasi' })"
-              class="text-xs font-bold text-[#0052cc] hover:underline cursor-pointer"
-            >
-              Lihat Semua &gt;
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-            <ExploreEventCard
-              v-for="evt in learningEvents"
-              :key="`learn-${evt.id}`"
-              :event="evt"
+        <!-- SECTION 3: EVENT2GO (SPLIT GRAPHIC WIDGET + 5-ROW SCHEDULE TIMELINE) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <!-- Left Isometric TERRA Ticket Kiosk SVG Card -->
+          <div class="lg:col-span-4 rounded-2xl border-2 border-black bg-[#0f172a] p-5 text-white shadow-[5px_5px_0_#000] flex flex-col justify-between relative overflow-hidden min-h-[300px]">
+            <div
+              class="pointer-events-none absolute inset-0 opacity-15"
+              style="
+                background-image:
+                  linear-gradient(to right, rgba(114, 165, 228, 0.35) 1px, transparent 1px),
+                  linear-gradient(to bottom, rgba(114, 165, 228, 0.35) 1px, transparent 1px);
+                background-size: 22px 22px;
+              "
             />
-          </div>
-        </section>
 
-        <!-- 4. EVENT2GO (SPLIT CALENDAR SCHEDULE WIDGET) -->
-        <section class="border border-slate-200/90 rounded-2xl bg-white p-5 sm:p-6 shadow-xs">
-          <div class="flex flex-col lg:flex-row gap-6 lg:gap-8 items-stretch">
-            <!-- Left Isometric Computer/Calendar Card -->
-            <div class="lg:w-[38%] rounded-xl bg-gradient-to-br from-[#122854] via-[#1a3c7e] to-[#2563eb] p-6 text-white flex flex-col justify-between relative overflow-hidden min-h-[280px]">
-              <div class="space-y-2 relative z-10">
-                <span class="inline-block rounded-md bg-white/20 backdrop-blur-xs px-2.5 py-1 text-[11px] font-bold">
-                  Event2Go
-                </span>
-                <h3 class="text-2xl font-black leading-tight">
-                  Semua event seru dalam genggaman.
-                </h3>
-                <p class="text-xs text-blue-100">
-                  Cek agenda harian dan amankan tiket event pilihanmu sekarang.
-                </p>
-              </div>
-
-              <!-- Graphic Elements -->
-              <div class="py-4 flex justify-center relative z-10">
-                <div class="w-36 h-28 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 p-3 shadow-lg flex flex-col justify-between">
-                  <div class="h-3 w-12 bg-[#72a5e4] rounded" />
-                  <div class="space-y-1.5">
-                    <div class="h-2 w-full bg-white/40 rounded" />
-                    <div class="h-2 w-3/4 bg-white/30 rounded" />
-                  </div>
-                  <div class="text-[10px] font-black text-[#72a5e4] text-right">TERRA.ID</div>
-                </div>
-              </div>
-
-              <div class="relative z-10">
-                <button
-                  type="button"
-                  @click="applyQuickFilter({ resetFirst: true, showAll: true })"
-                  class="w-full text-center rounded-lg bg-white text-slate-900 font-bold text-xs py-2 hover:bg-blue-50 transition-colors cursor-pointer"
-                >
-                  Jelajahi Semua Jadwal
-                </button>
-              </div>
+            <div class="relative z-10 flex items-center justify-between">
+              <span class="inline-flex items-center gap-1.5 rounded-md border border-black bg-[#72a5e4] px-2.5 py-1 font-mono text-[10px] font-black uppercase tracking-wider text-black">
+                <Ticket class="h-3.5 w-3.5" />
+                <span>TERRA • 2GO</span>
+              </span>
+              <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">
+                LIVE AGENDA
+              </span>
             </div>
 
-            <!-- Right Schedule List with Date Boxes -->
-            <div class="lg:w-[62%] flex flex-col justify-between space-y-4">
-              <!-- Header with Tabs -->
-              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                <div class="flex items-center gap-1.5 sm:gap-2">
-                  <span class="font-bold text-sm text-slate-900 mr-1 flex items-center gap-1.5">
-                    <Calendar class="h-4 w-4 text-[#0052cc]" />
-                    Event2Go
+            <!-- Custom Architectural Isometric Ticket Kiosk SVG -->
+            <div class="relative z-10 my-4 flex items-center justify-center">
+              <svg viewBox="0 0 240 165" class="w-full max-w-[210px] h-auto" fill="none" aria-hidden="true">
+                <!-- Base Shadow Platform -->
+                <polygon points="48,136 124,104 202,130 126,160" fill="#000000" fill-opacity="0.55" />
+                <polygon points="40,128 118,96 196,122 118,152" fill="#72a5e4" stroke="#000000" stroke-width="2.5" stroke-linejoin="round" />
+
+                <!-- Kiosk Monitor Body (Isometric) -->
+                <polygon points="64,34 148,12 182,30 172,116 90,138 56,118" fill="#fafaf9" stroke="#000000" stroke-width="2.5" stroke-linejoin="round" />
+                <!-- Side Depth -->
+                <polygon points="56,118 64,34 90,50 90,138" fill="#1e293b" stroke="#000000" stroke-width="2.5" stroke-linejoin="round" />
+                <!-- Screen Window -->
+                <polygon points="98,52 172,34 166,104 96,124" fill="#0f172a" stroke="#000000" stroke-width="2" stroke-linejoin="round" />
+                <!-- Screen UI Bars -->
+                <polygon points="106,62 162,48 160,64 104,78" fill="#72a5e4" />
+                <line x1="104" y1="88" x2="156" y2="75" stroke="#fafaf9" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="103" y1="98" x2="142" y2="88" stroke="#72a5e4" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="102" y1="108" x2="132" y2="100" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" />
+
+                <!-- Floating Ticket Stub -->
+                <g transform="translate(24 44) rotate(-8)">
+                  <rect x="0" y="0" width="54" height="30" rx="5" fill="#72a5e4" stroke="#000000" stroke-width="2.2" />
+                  <line x1="16" y1="0" x2="16" y2="30" stroke="#000000" stroke-width="1.5" stroke-dasharray="3 2" />
+                  <line x1="23" y1="10" x2="46" y2="10" stroke="#000000" stroke-width="2" stroke-linecap="round" />
+                  <line x1="23" y1="18" x2="39" y2="18" stroke="#000000" stroke-width="2" stroke-linecap="round" />
+                </g>
+              </svg>
+            </div>
+
+            <div class="relative z-10 space-y-3">
+              <div>
+                <h3 class="text-base font-black leading-snug text-white">
+                  Semua agenda event dalam genggaman.
+                </h3>
+                <p class="mt-0.5 text-[11px] text-slate-300">
+                  Pantau jadwal terdekat dan amankan tiket QR instan tanpa antre.
+                </p>
+              </div>
+              <button
+                type="button"
+                @click="applyQuickFilter({ resetFirst: true, showAll: true })"
+                class="luxury-pill w-full rounded-xl border border-black bg-[#72a5e4] py-2 text-xs font-black text-black hover:bg-white transition-colors cursor-pointer"
+              >
+                Lihat Jadwal
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Schedule Timeline List -->
+          <div class="lg:col-span-8 rounded-2xl border-[1.5px] border-black bg-white p-5 sm:p-6 shadow-[4px_4px_0_#000] flex flex-col justify-between">
+            <div>
+              <!-- Header + Tabs -->
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-3.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="flex items-center gap-2 font-black text-base text-black mr-1">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-lg border border-black bg-[#72a5e4] text-black">
+                      <CalendarDays class="h-4 w-4" />
+                    </span>
+                    <span>Event2Go</span>
                   </span>
+
                   <button
-                    v-for="t in [
-                      { key: 'all', label: 'Semua' },
-                      { key: 'today', label: 'Hari Ini' },
-                      { key: 'this_week', label: 'Minggu Ini' },
-                      { key: 'this_month', label: 'Bulan Ini' }
-                    ]"
+                    v-for="t in scheduleTabs"
                     :key="t.key"
                     type="button"
                     @click="scheduleTab = t.key"
-                    class="rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer"
+                    class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition-all cursor-pointer"
                     :class="
                       scheduleTab === t.key
-                        ? 'bg-[#0052cc] text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        ? 'border-black bg-[#72a5e4] text-black shadow-[2px_2px_0_#000]'
+                        : 'border-black/25 bg-white text-slate-700 hover:border-black'
                     "
                   >
-                    {{ t.label }}
+                    <component :is="t.icon" class="h-3 w-3" />
+                    <span>{{ t.label }}</span>
                   </button>
                 </div>
 
                 <button
                   type="button"
                   @click="applyQuickFilter({ resetFirst: true, showAll: true })"
-                  class="text-xs font-bold text-[#0052cc] hover:underline cursor-pointer"
+                  class="inline-flex items-center gap-1 text-xs font-bold text-black hover:text-[#3b77c2] cursor-pointer"
                 >
-                  Lihat Semua Event &gt;
+                  <span>Lihat Semua Event</span>
+                  <ChevronRight class="h-3.5 w-3.5" />
                 </button>
               </div>
 
-              <!-- 4 Event Items in Schedule -->
-              <div class="divide-y divide-slate-100">
+              <!-- 5 Stacked Timeline Rows -->
+              <div class="mt-4 relative">
                 <RouterLink
-                  v-for="evt in activeScheduleEvents"
+                  v-for="(evt, idx) in activeScheduleEvents"
                   :key="`sched-${evt.id}`"
                   :to="`/events/${evt.slug || evt.id}`"
-                  class="py-3 flex items-center gap-3.5 group hover:bg-slate-50/80 rounded-lg px-2 -mx-2 transition-colors"
+                  class="group relative flex items-center gap-3.5 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-[#fafaf9]"
                 >
-                  <!-- Square Date Box -->
-                  <div class="w-12 h-12 rounded-lg border border-slate-200 bg-white flex flex-col items-center justify-center shrink-0 shadow-2xs">
-                    <span class="text-base font-black leading-none text-slate-900">
-                      {{ getCalendarParts(evt.start_at || evt.start_date).day }}
-                    </span>
-                    <span class="text-[9px] font-extrabold uppercase text-slate-400 mt-0.5">
-                      {{ getCalendarParts(evt.start_at || evt.start_date).month }}
-                    </span>
+                  <!-- Timeline Vertical Rail connecting Date Boxes -->
+                  <div class="relative flex flex-col items-center shrink-0">
+                    <div
+                      v-if="idx < activeScheduleEvents.length - 1"
+                      class="pointer-events-none absolute top-11 bottom-[-18px] left-1/2 -translate-x-1/2 border-l border-dashed border-black/30"
+                    />
+                    <div class="relative z-10 flex h-11 w-11 flex-col items-center justify-center rounded-xl border border-black bg-white group-hover:bg-[#72a5e4] transition-colors shadow-[2px_2px_0_#000]">
+                      <span class="font-mono text-sm font-black leading-none text-black">
+                        {{ getCalendarParts(evt.start_at || evt.start_date).day }}
+                      </span>
+                      <span class="font-mono text-[9px] font-bold uppercase text-slate-600 mt-0.5">
+                        {{ getCalendarParts(evt.start_at || evt.start_date).month }}
+                      </span>
+                    </div>
                   </div>
 
-                  <!-- Title & Details -->
+                  <!-- Event Info -->
                   <div class="flex-1 min-w-0 space-y-0.5">
-                    <h4 class="text-[13px] font-bold text-slate-900 truncate group-hover:text-[#0052cc] transition-colors">
+                    <h4 class="text-[13px] font-extrabold text-black truncate group-hover:text-[#3b77c2] transition-colors">
                       {{ evt.title }}
                     </h4>
-                    <p class="text-[11px] text-slate-500 truncate">
-                      {{ formatDate(evt.start_at || evt.start_date) }} • {{ evt.location_name || 'Online' }}
+                    <p class="flex items-center gap-1 text-[11px] text-slate-500 truncate">
+                      <span>{{ formatDate(evt.start_at || evt.start_date) }}</span>
+                      <span>•</span>
+                      <MapPin class="h-3 w-3 shrink-0 text-slate-400" />
+                      <span class="truncate">{{ evt.venue_name || evt.location_name || 'Online' }}</span>
                     </p>
                   </div>
 
-                  <!-- Right Mini Banner -->
-                  <div class="w-20 h-10 rounded-md overflow-hidden bg-slate-100 shrink-0">
+                  <!-- Mini 16:9 Thumbnail -->
+                  <div class="w-24 sm:w-28 aspect-[16/9] rounded-lg border border-black overflow-hidden bg-slate-100 shrink-0">
                     <img
                       :src="evt.banner_url || evt.poster_url || FALLBACK_POSTER"
                       :alt="evt.title"
                       loading="lazy"
-                      class="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>
                 </RouterLink>
@@ -1145,149 +1232,208 @@ const blogCards = [
           </div>
         </section>
 
-        <!-- 5. PROMO BANNER STRIP & APPLIKE CATEGORY ICONS -->
-        <section class="space-y-6">
-          <!-- Horizontal Promo Banner (Matching BISA PAS BISA #PASTIBISA) -->
-          <div class="rounded-2xl bg-gradient-to-r from-sky-400 via-sky-300 to-blue-400 p-3 sm:p-4 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-950 overflow-hidden">
-            <div class="flex items-center gap-3">
-              <span class="font-black text-xs sm:text-sm tracking-wider uppercase bg-white/70 px-3 py-1 rounded-full text-blue-900">
-                #PASTIBISA
-              </span>
-              <p class="text-xs sm:text-sm font-extrabold text-blue-950">
-                Dapatkan Tiket Event Resmi dengan Pembayaran QRIS &amp; E-Ticket QR Instan!
-              </p>
-            </div>
+        <!-- SECTION 4: TERRA SPOTLIGHT BANNER + 10-ICON CATEGORY STRIP -->
+        <section class="space-y-5">
+          <!-- Horizontal TERRA Spotlight Promo Banner -->
+          <div class="relative overflow-hidden rounded-2xl border-2 border-black bg-[#0f172a] p-5 sm:p-6 text-white shadow-[4px_4px_0_#000]">
+            <!-- Subtle Cobalt Geometric Backdrop -->
+            <div
+              class="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-[#72a5e4]/20 blur-2xl"
+            />
+            <div
+              class="pointer-events-none absolute inset-0 opacity-15"
+              style="
+                background-image:
+                  linear-gradient(to right, rgba(114, 165, 228, 0.35) 1px, transparent 1px),
+                  linear-gradient(to bottom, rgba(114, 165, 228, 0.35) 1px, transparent 1px);
+                background-size: 24px 24px;
+              "
+            />
 
-            <!-- Discount / Feature Badges -->
-            <div class="flex items-center gap-1.5 shrink-0">
-              <span class="h-8 w-8 rounded-full bg-emerald-500 text-white font-extrabold text-[9px] flex items-center justify-center shadow-xs">
-                15%
-              </span>
-              <span class="h-8 w-8 rounded-full bg-lime-400 text-slate-950 font-extrabold text-[9px] flex items-center justify-center shadow-xs">
-                75%
-              </span>
-              <span class="h-8 w-8 rounded-full bg-sky-200 text-blue-950 font-extrabold text-[9px] flex items-center justify-center shadow-xs">
-                Rp0
-              </span>
-              <span class="h-8 w-8 rounded-full bg-orange-500 text-white font-extrabold text-[9px] flex items-center justify-center shadow-xs">
-                100%
-              </span>
-              <span class="h-8 w-8 rounded-full bg-rose-500 text-white font-extrabold text-[9px] flex items-center justify-center shadow-xs">
-                50%
-              </span>
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+              <!-- Left Title Block -->
+              <div class="space-y-1.5 max-w-md">
+                <div class="flex items-center gap-2">
+                  <span class="inline-block -rotate-2 rounded-md border border-black bg-[#72a5e4] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-black">
+                    BARU
+                  </span>
+                  <span class="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#72a5e4]">
+                    SISTEM TIKET TERVERIFIKASI
+                  </span>
+                </div>
+                <h3 class="text-xl sm:text-2xl font-black tracking-tight text-white">
+                  TERRA SPOTLIGHT
+                </h3>
+                <p class="text-xs text-slate-300">
+                  Pembayaran QRIS, Virtual Account, &amp; e-ticket instan langsung masuk ke akun kamu.
+                </p>
+              </div>
+
+              <!-- Center 3 Angled Feature Mini-Cards -->
+              <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
+                <div class="rounded-xl border border-black bg-[#72a5e4] p-2.5 text-black shadow-[2px_2px_0_#000] -rotate-1">
+                  <QrCode class="h-4 w-4 mb-1" />
+                  <p class="text-[11px] font-black leading-tight">QR Instan</p>
+                  <p class="text-[9px] font-semibold text-black/75 mt-0.5">Langsung terbit</p>
+                </div>
+                <div class="rounded-xl border border-black bg-white p-2.5 text-black shadow-[2px_2px_0_#000] rotate-1">
+                  <ShieldCheck class="h-4 w-4 mb-1 text-[#3b77c2]" />
+                  <p class="text-[11px] font-black leading-tight">Midtrans Resmi</p>
+                  <p class="text-[9px] font-semibold text-slate-600 mt-0.5">Transaksi aman</p>
+                </div>
+                <div class="rounded-xl border border-black bg-[#1e293b] p-2.5 text-white shadow-[2px_2px_0_#000] -rotate-1">
+                  <Zap class="h-4 w-4 mb-1 text-[#72a5e4]" />
+                  <p class="text-[11px] font-black leading-tight">Tanpa Antre</p>
+                  <p class="text-[9px] font-semibold text-slate-300 mt-0.5">Fast-lane gate</p>
+                </div>
+              </div>
+
+              <!-- Right CTA -->
+              <div class="shrink-0">
+                <button
+                  type="button"
+                  @click="applyQuickFilter({ resetFirst: true, showAll: true })"
+                  class="luxury-pill inline-flex items-center gap-1.5 rounded-full border border-black bg-[#72a5e4] px-5 py-2 text-xs font-black text-black shadow-[3px_3px_0_#000] hover:bg-white cursor-pointer"
+                >
+                  <span>Eksplor Event</span>
+                  <ArrowRight class="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
-          <!-- App-style Category Icons (Horizontal Row matching Loket) -->
-          <div class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-3 sm:gap-4">
+          <!-- 10-Icon TERRA Category Strip -->
+          <div class="grid grid-cols-5 lg:grid-cols-10 gap-2.5 sm:gap-3 pt-1">
             <button
-              v-for="cat in loketCategories"
+              v-for="cat in terraCategories"
               :key="cat.label"
               type="button"
-              @click="
-                cat.showAll
-                  ? applyQuickFilter({ resetFirst: true, showAll: true })
-                  : cat.format
-                    ? applyQuickFilter({ resetFirst: true, format: cat.format })
-                    : applyQuickFilter({ resetFirst: true, category: cat.categoryName })
-              "
-              class="group flex flex-col items-center gap-2 cursor-pointer transition-transform hover:-translate-y-0.5"
+              @click="applyQuickFilter({ resetFirst: true, ...cat.filter })"
+              class="group flex flex-col items-center gap-1.5 cursor-pointer"
             >
-              <div
-                class="h-14 w-14 rounded-2xl bg-gradient-to-br flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow"
-                :class="cat.gradient"
-              >
-                <component :is="cat.icon" class="h-6 w-6 text-white" />
+              <div class="flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-xl border-[1.5px] border-black bg-white text-black transition-all duration-200 group-hover:-translate-y-0.5 group-hover:bg-[#72a5e4] group-hover:shadow-[2px_2px_0_#000]">
+                <component :is="cat.icon" class="h-5 w-5" />
               </div>
-              <span class="text-[11px] font-bold text-slate-700 text-center leading-tight line-clamp-2">
+              <span class="text-[10px] sm:text-[11px] font-bold text-slate-800 text-center leading-tight line-clamp-2 group-hover:text-black">
                 {{ cat.label }}
               </span>
             </button>
           </div>
         </section>
 
-        <!-- 6. LOKÉT SCREEN (3 VERTICAL POSTERS + 1 BLUE PROMO CARD) -->
+        <!-- SECTION 5: TERRA SCREEN (3 VERTICAL 2:3 POSTERS + 1 ANGLED CTA CARD) -->
         <section v-if="screenPosters.length" class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-[17px] sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span class="text-[#0052cc] font-extrabold">&gt;</span>
-              <span>LOKÉT Screen</span>
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="flex items-center gap-2.5 text-base sm:text-lg font-black text-black">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg border border-black bg-[#72a5e4] text-black shadow-[2px_2px_0_#000]">
+                <Clapperboard class="h-4 w-4" />
+              </span>
+              <span>TERRA Screen</span>
             </h2>
+            <button
+              type="button"
+              @click="applyQuickFilter({ resetFirst: true, showAll: true })"
+              class="inline-flex items-center gap-1 text-xs font-bold text-black hover:text-[#3b77c2] cursor-pointer"
+            >
+              <span>Lihat Semua</span>
+              <ChevronRight class="h-3.5 w-3.5" />
+            </button>
           </div>
 
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            <!-- 3 Vertical Poster Cards (Movie Poster Aspect Ratio) -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            <!-- 3 Vertical 2:3 Poster Cards -->
             <RouterLink
               v-for="evt in screenPosters"
               :key="`screen-${evt.id}`"
               :to="`/events/${evt.slug || evt.id}`"
-              class="group cursor-pointer rounded-xl overflow-hidden aspect-[2/3] relative bg-slate-900 shadow-md hover:shadow-xl transition-all"
+              class="luxury-card group relative aspect-[2/3] overflow-hidden rounded-2xl border-[1.5px] border-black bg-[#0f172a]"
             >
               <img
                 :src="evt.poster_url || evt.banner_url || FALLBACK_POSTER"
                 :alt="evt.title"
                 loading="lazy"
-                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
-              <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-              <div class="absolute inset-x-0 bottom-0 p-3.5 space-y-1 text-white">
-                <span class="inline-block rounded-md bg-[#0052cc] px-2 py-0.5 text-[9px] font-bold">
+              <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+              <div class="absolute inset-x-0 bottom-0 p-3.5 text-white space-y-1">
+                <span class="inline-block rounded-md border border-black bg-[#72a5e4] px-2 py-0.5 text-[9px] font-black uppercase text-black">
                   {{ evt.category || 'Spotlight' }}
                 </span>
-                <h4 class="text-xs sm:text-sm font-bold line-clamp-2 leading-tight">
+                <h4 class="text-xs sm:text-sm font-extrabold leading-snug line-clamp-2">
                   {{ evt.title }}
                 </h4>
-                <p class="text-[10px] text-slate-300">
-                  {{ formatDate(evt.start_at || evt.start_date) }}
-                </p>
+                <div class="flex items-center justify-between text-[10px] text-slate-300 pt-0.5">
+                  <span>{{ formatDate(evt.start_at || evt.start_date) }}</span>
+                  <span class="font-mono font-bold text-[#72a5e4]">{{ getPriceDisplay(evt) }}</span>
+                </div>
               </div>
             </RouterLink>
 
-            <!-- 4th Card: Loket Screen Call-to-Action Blue Card -->
-            <div class="rounded-xl bg-[#152955] p-6 text-white flex flex-col justify-between aspect-[2/3] relative overflow-hidden shadow-md">
-              <div class="space-y-3 relative z-10">
-                <h3 class="text-lg sm:text-xl font-black leading-snug">
-                  Temukan tontonan berikutnya di layar lebar.
+            <!-- 4th Card: Angled Diagonal TERRA Showcase Card -->
+            <div class="relative aspect-[2/3] overflow-hidden rounded-2xl border-2 border-black bg-[#0f172a] p-5 text-white shadow-[4px_4px_0_#000] flex flex-col justify-between">
+              <!-- Angled Cobalt Geometric Overlay Cut -->
+              <div
+                class="pointer-events-none absolute inset-y-0 right-0 w-[86%] bg-[#16233b] border-l-2 border-[#72a5e4]"
+                style="clip-path: polygon(18% 0, 100% 0, 100% 100%, 0% 100%)"
+              />
+
+              <div class="relative z-10 space-y-2.5 pt-2">
+                <span class="inline-block rounded-md border border-black bg-[#72a5e4] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-black">
+                  TERRA SCREEN
+                </span>
+                <h3 class="text-lg sm:text-xl font-black leading-tight text-white">
+                  Temukan panggung berikutnya di TERRA.
                 </h3>
-                <p class="text-xs text-slate-300 leading-relaxed">
-                  Beli tiket pertunjukan, konser, dan festival favoritmu sekarang.
+                <p class="text-[11px] sm:text-xs text-slate-300 leading-relaxed">
+                  Jelajahi festival musik, konferensi teknologi, dan pertunjukan pilihan.
                 </p>
               </div>
 
-              <div class="space-y-4 relative z-10">
-                <RouterLink
-                  to="/pricing"
-                  class="block w-full text-center rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs py-2.5 transition-colors shadow-sm"
+              <div class="relative z-10 space-y-4">
+                <button
+                  type="button"
+                  @click="applyQuickFilter({ resetFirst: true, showAll: true })"
+                  class="luxury-pill w-full rounded-xl border border-black bg-[#72a5e4] py-2 text-xs font-black text-black shadow-[2px_2px_0_#000] hover:bg-white cursor-pointer"
                 >
-                  Beli Tiket Sekarang
-                </RouterLink>
-                <div class="flex justify-center">
-                  <div class="h-10 w-16 bg-white/10 rounded-full flex items-center justify-center">
-                    <Smile class="h-6 w-6 text-amber-400" />
-                  </div>
+                  Lihat Jadwal
+                </button>
+
+                <!-- Custom Minimal Geometric Ticket SVG -->
+                <div class="flex justify-end">
+                  <svg viewBox="0 0 92 48" class="h-10 w-auto" fill="none" aria-hidden="true">
+                    <rect x="4" y="6" width="82" height="36" rx="7" fill="#72a5e4" stroke="#000000" stroke-width="2.5" />
+                    <circle cx="4" cy="24" r="5" fill="#16233b" stroke="#000000" stroke-width="2" />
+                    <circle cx="86" cy="24" r="5" fill="#16233b" stroke="#000000" stroke-width="2" />
+                    <line x1="28" y1="7" x2="28" y2="41" stroke="#000000" stroke-width="2" stroke-dasharray="4 3" />
+                    <line x1="38" y1="18" x2="72" y2="18" stroke="#000000" stroke-width="2.5" stroke-linecap="round" />
+                    <line x1="38" y1="28" x2="60" y2="28" stroke="#000000" stroke-width="2.5" stroke-linecap="round" />
+                  </svg>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- 7. KONSER SPESIAL UNTUKMU -->
+        <!-- SECTION 6: KONSER SPESIAL UNTUKMU -->
         <section v-if="concertEvents.length" class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-[17px] sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span class="text-[#0052cc] font-extrabold">&gt;</span>
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="flex items-center gap-2.5 text-base sm:text-lg font-black text-black">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg border border-black bg-black text-[#72a5e4] shadow-[2px_2px_0_#72a5e4]">
+                <Music class="h-4 w-4" />
+              </span>
               <span>Konser Spesial Untukmu</span>
             </h2>
             <button
               type="button"
               @click="applyQuickFilter({ resetFirst: true, category: 'Musik & Konser' })"
-              class="text-xs font-bold text-[#0052cc] hover:underline cursor-pointer"
+              class="inline-flex items-center gap-1 text-xs font-bold text-black hover:text-[#3b77c2] cursor-pointer"
             >
-              Lihat Semua &gt;
+              <span>Lihat Semua</span>
+              <ChevronRight class="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             <ExploreEventCard
               v-for="evt in concertEvents"
               :key="`concert-${evt.id}`"
@@ -1296,164 +1442,31 @@ const blogCards = [
           </div>
         </section>
 
-        <!-- 8. SIAP SERU-SERUAN? -->
-        <section v-if="attractionEvents.length" class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-[17px] sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span class="text-[#0052cc] font-extrabold">&gt;</span>
+        <!-- SECTION 7: SIAP SERU-SERUAN? -->
+        <section v-if="funEvents.length" class="space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="flex items-center gap-2.5 text-base sm:text-lg font-black text-black">
+              <span class="flex h-7 w-7 items-center justify-center rounded-lg border border-black bg-[#72a5e4] text-black shadow-[2px_2px_0_#000]">
+                <Zap class="h-4 w-4" />
+              </span>
               <span>Siap Seru-seruan?</span>
             </h2>
             <button
               type="button"
               @click="applyQuickFilter({ resetFirst: true, showAll: true })"
-              class="text-xs font-bold text-[#0052cc] hover:underline cursor-pointer"
+              class="inline-flex items-center gap-1 text-xs font-bold text-black hover:text-[#3b77c2] cursor-pointer"
             >
-              Lihat Semua &gt;
+              <span>Lihat Semua</span>
+              <ChevronRight class="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             <ExploreEventCard
-              v-for="evt in attractionEvents"
-              :key="`attract-${evt.id}`"
+              v-for="evt in funEvents"
+              :key="`fun-${evt.id}`"
               :event="evt"
             />
-          </div>
-        </section>
-
-        <!-- 9. LAGI HYPE DI K-POP -->
-        <section v-if="hypeEvents.length" class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-[17px] sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span class="text-[#0052cc] font-extrabold">&gt;</span>
-              <span>Lagi Hype di K-Pop</span>
-            </h2>
-            <button
-              type="button"
-              @click="applyQuickFilter({ resetFirst: true, showAll: true })"
-              class="text-xs font-bold text-[#0052cc] hover:underline cursor-pointer"
-            >
-              Lihat Semua &gt;
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-            <ExploreEventCard
-              v-for="evt in hypeEvents"
-              :key="`hype-${evt.id}`"
-              :event="evt"
-            />
-          </div>
-        </section>
-
-        <!-- 10. JELAJAHI EVENT DI KOTAMU (5 CARDS WITH LANDMARK VECTORS) -->
-        <section class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-[17px] sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span class="text-[#0052cc] font-extrabold">&gt;</span>
-              <span>Jelajahi Event di Kotamu</span>
-            </h2>
-            <button
-              type="button"
-              @click="applyQuickFilter({ resetFirst: true, showAll: true })"
-              class="text-xs font-bold text-[#0052cc] hover:underline cursor-pointer"
-            >
-              Lihat Semua &gt;
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-            <button
-              v-for="city in cityCards"
-              :key="city.label"
-              type="button"
-              @click="applyQuickFilter({ resetFirst: true, location: city.query })"
-              class="group relative h-20 rounded-xl border border-slate-200/90 bg-white p-3 text-left flex items-center justify-between overflow-hidden shadow-2xs hover:border-[#0052cc] hover:shadow-xs transition-all cursor-pointer"
-            >
-              <div class="relative z-10">
-                <p class="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-[#0052cc] leading-tight">
-                  {{ city.label }}
-                </p>
-                <span class="text-[10px] text-slate-400 block mt-0.5">
-                  {{ city.count }} Event
-                </span>
-              </div>
-
-              <!-- Landmark Vector Illustration -->
-              <div class="w-12 h-12 flex items-center justify-center shrink-0 text-slate-300 group-hover:text-blue-500 transition-colors">
-                <svg v-if="city.landmark === 'monas'" viewBox="0 0 64 64" class="h-10 w-10" fill="currentColor">
-                  <path d="M31 4l3 7h-6l3-7zm-3 9h6v4h-6v-4zm1 6h4l3 34h-10l3-34zm-11 34h26l4 7H14l4-7z" />
-                </svg>
-                <svg v-else-if="city.landmark === 'tugu'" viewBox="0 0 64 64" class="h-10 w-10" fill="currentColor">
-                  <path d="M32 6l3 10h-6l3-10zm-4 12h8v24h-8V18zm-4 25h16v6H24v-6zm-6 8h28v10H18V51z" />
-                </svg>
-                <svg v-else-if="city.landmark === 'sate'" viewBox="0 0 64 64" class="h-10 w-10" fill="currentColor">
-                  <path d="M36 8l2 8h-4l2-8zm-6 9h12l2 10H28l2-10zm-14 12h40v8H16v-8zm-8 10h56v19H8V39z" />
-                </svg>
-                <svg v-else-if="city.landmark === 'sura'" viewBox="0 0 64 64" class="h-10 w-10" fill="currentColor">
-                  <path d="M22 18c8-10 22-8 26 2-5 2-9 6-9 12 0 5 3 10 8 13-6 7-20 7-26-2 4-5 5-16 1-25z" />
-                </svg>
-                <svg v-else viewBox="0 0 64 64" class="h-10 w-10" fill="currentColor">
-                  <path d="M18 14h10v44H18V14zm18 0h10v44H36V14zm-22-4h36v5H14v-5z" />
-                </svg>
-              </div>
-            </button>
-          </div>
-        </section>
-
-        <!-- 11. BACAAN SERU! (3 EDITORIAL SPLIT CARDS) -->
-        <section class="space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-[17px] sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-              <span class="text-[#0052cc] font-extrabold">&gt;</span>
-              <span>Bacaan Seru!</span>
-            </h2>
-            <button
-              type="button"
-              @click="applyQuickFilter({ resetFirst: true, showAll: true })"
-              class="text-xs font-bold text-[#0052cc] hover:underline cursor-pointer"
-            >
-              Lihat Semua &gt;
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-            <RouterLink
-              v-for="blog in blogCards"
-              :key="blog.headline"
-              :to="blog.link"
-              class="group cursor-pointer space-y-2"
-            >
-              <!-- 2-Tone Split Banner -->
-              <div class="rounded-xl overflow-hidden border border-slate-200/90 shadow-2xs group-hover:shadow-md transition-shadow">
-                <div class="grid grid-cols-12 h-32">
-                  <div
-                    class="col-span-6 p-3.5 flex flex-col justify-between"
-                    :class="blog.bg"
-                  >
-                    <span class="text-[9px] font-black tracking-wider uppercase opacity-90">
-                      {{ blog.badge }}
-                    </span>
-                    <p class="text-xs font-black leading-snug line-clamp-3">
-                      {{ blog.headline }}
-                    </p>
-                  </div>
-                  <div class="col-span-6 bg-slate-900 overflow-hidden">
-                    <img
-                      :src="blog.img"
-                      :alt="blog.title"
-                      loading="lazy"
-                      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <!-- Title Below -->
-              <h4 class="text-xs sm:text-[13px] font-bold text-slate-900 line-clamp-2 leading-snug group-hover:text-[#0052cc] transition-colors">
-                {{ blog.title }}
-              </h4>
-            </RouterLink>
           </div>
         </section>
       </div>

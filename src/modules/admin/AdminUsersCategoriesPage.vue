@@ -22,19 +22,31 @@ const form = reactive({
 
 async function addCategory() {
   if (!newCat.value.trim()) return
-  await store.createCategory({ name: newCat.value.trim() })
-  newCat.value = ''
-  toast.success('Kategori baru ditambahkan.')
+  try {
+    await store.createCategory({ name: newCat.value.trim() })
+    newCat.value = ''
+    toast.success('Kategori baru ditambahkan.')
+  } catch (err) {
+    toast.error(err?.message || 'Gagal menambahkan kategori baru.')
+  }
 }
 
 async function removeCategory(cat) {
-  await store.deleteCategory(cat.id)
-  toast.info(`Kategori "${cat.name}" dihapus.`)
+  try {
+    await store.deleteCategory(cat.id)
+    toast.info(`Kategori "${cat.name}" dihapus.`)
+  } catch (err) {
+    toast.error(err?.message || 'Gagal menghapus kategori.')
+  }
 }
 
 async function toggleSuspend(u) {
-  await store.toggleUserStatus(u)
-  toast.success(`Status ${u.full_name || u.email} diperbarui.`)
+  try {
+    await store.toggleUserStatus(u)
+    toast.success(`Status ${u.full_name || u.email} diperbarui.`)
+  } catch (err) {
+    toast.error(err?.message || 'Gagal memperbarui status pengguna.')
+  }
 }
 
 async function handleCreateOrganizer() {
