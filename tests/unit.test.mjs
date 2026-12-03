@@ -282,19 +282,27 @@ describe('ConfirmModal store (confirm & prompt modes)', () => {
 })
 
 describe('Lineup category resolver & dynamic search recommendations', () => {
-  it('resolves Guest Star vs Pemateri label automatically from event category', () => {
-    const concertMeta = resolveLineupMeta(
+  it('resolves Guest Star vs Pemateri label automatically when Auto, and respects explicit setting', () => {
+    const concertAutoMeta = resolveLineupMeta(
       { category: 'Musik & Konser', title: 'DEMAFEST 2026' },
-      { name: 'Reality Club', type: 'Pemateri' }
+      { name: 'Reality Club', type: 'Auto' }
     )
-    assert.equal(concertMeta.isEntertainment, true)
-    assert.equal(concertMeta.badgeLabel, 'Guest Star')
-    assert.equal(concertMeta.displayBadge, 'GUEST STAR • Musik & Konser')
-    assert.equal(concertMeta.isGuestStar, true)
+    assert.equal(concertAutoMeta.isEntertainment, true)
+    assert.equal(concertAutoMeta.badgeLabel, 'Guest Star')
+    assert.equal(concertAutoMeta.displayBadge, 'GUEST STAR • Musik & Konser')
+    assert.equal(concertAutoMeta.isGuestStar, true)
+
+    const concertExplicitSpeaker = resolveLineupMeta(
+      { category: 'Musik & Konser', title: 'DEMAFEST 2026' },
+      { name: 'MC / Pembicara', type: 'Pemateri' }
+    )
+    assert.equal(concertExplicitSpeaker.badgeLabel, 'Pemateri')
+    assert.equal(concertExplicitSpeaker.displayBadge, 'PEMATERI • Musik & Konser')
+    assert.equal(concertExplicitSpeaker.isGuestStar, false)
 
     const workshopMeta = resolveLineupMeta(
       { category: 'Teknologi & Startup', title: 'AI Summit' },
-      { name: 'Dr. Budi', type: 'Pemateri' }
+      { name: 'Dr. Budi', type: 'Auto' }
     )
     assert.equal(workshopMeta.isEntertainment, false)
     assert.equal(workshopMeta.badgeLabel, 'Pemateri')

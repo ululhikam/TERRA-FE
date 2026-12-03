@@ -78,14 +78,7 @@ export function resolveLineupMeta(event, speaker = null) {
       : 'Pemateri & Pembicara'
 
   const rawType = String(speaker?.type || '').trim()
-  let badgeLabel = defaultRole
-  if (rawType && !/^(auto|otomatis)$/i.test(rawType)) {
-    if (/^pemateri$/i.test(rawType) && isEntertainment) {
-      badgeLabel = 'Guest Star'
-    } else {
-      badgeLabel = rawType
-    }
-  }
+  const badgeLabel = !rawType || /^(auto|otomatis)$/i.test(rawType) ? defaultRole : rawType
 
   const isGuestStar =
     badgeLabel.toLowerCase().includes('guest') ||

@@ -223,24 +223,22 @@ function saveSpeaker() {
     toast.error('Nama guest star / pemateri wajib diisi.')
     return
   }
-  const resolvedType =
-    !newSpeaker.type || newSpeaker.type === 'Auto'
-      ? resolveLineupMeta(form).defaultRole
-      : newSpeaker.type
+  const savedType = !newSpeaker.type || newSpeaker.type === 'Auto' ? 'Auto' : newSpeaker.type
+  const resolvedLabel = savedType === 'Auto' ? resolveLineupMeta(form).defaultRole : savedType
   const payload = {
     id: editingSpeakerIdx.value >= 0 ? form.speakers[editingSpeakerIdx.value]?.id || 'sp-' + Date.now() : 'sp-' + Date.now(),
     name: newSpeaker.name.trim(),
-    type: resolvedType,
+    type: savedType,
     role_title: newSpeaker.role_title.trim(),
     topic: newSpeaker.topic.trim(),
     avatar_url: newSpeaker.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80'
   }
   if (editingSpeakerIdx.value >= 0) {
     form.speakers.splice(editingSpeakerIdx.value, 1, payload)
-    toast.success(`${resolvedType} "${payload.name}" diperbarui.`)
+    toast.success(`${resolvedLabel} "${payload.name}" diperbarui.`)
   } else {
     form.speakers.push(payload)
-    toast.success(`${resolvedType} "${payload.name}" ditambahkan.`)
+    toast.success(`${resolvedLabel} "${payload.name}" ditambahkan.`)
   }
   resetSpeakerForm()
 }
