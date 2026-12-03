@@ -496,13 +496,11 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   }
 
   async function submitEventReview(eventId) {
-    const res = await api.post(`/events/${eventId}/submit-review`)
-    if (res?.data) upsertListItem(events, res.data)
-    return res?.data || null
+    return publishEvent(eventId)
   }
 
   async function submitEventForReview(eventId) {
-    return submitEventReview(eventId)
+    return publishEvent(eventId)
   }
 
   async function publishEvent(eventId) {

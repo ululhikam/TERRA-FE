@@ -4,7 +4,7 @@ import { useRoute, RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { formatCurrency } from '@/utils/formatters'
-import { Power, X, Pencil, Trash2, ExternalLink } from 'lucide-vue-next'
+import { Power, X, Pencil, Trash2, ExternalLink, Globe } from 'lucide-vue-next'
 
 const route = useRoute()
 const store = useEventWorkspaceStore()
@@ -20,6 +20,20 @@ const status = ref('On Sale')
 const editingTicketId = ref(null)
 const showForm = ref(false)
 const saving = ref(false)
+const publishing = ref(false)
+
+async function publishCurrentEvent() {
+  if (!event.value || publishing.value) return
+  publishing.value = true
+  try {
+    await store.publishEvent(event.value.id)
+    toast.success(`Event "${event.value.title}" & tiket langsung dipublikasikan ke Marketplace.`)
+  } catch (err) {
+    toast.error(err?.message || 'Gagal mempublikasikan event ke Marketplace.')
+  } finally {
+    publishing.value = false
+  }
+}
 
 function openCreateTicket() {
   editingTicketId.value = null
@@ -125,6 +139,16 @@ function getRevenue(tkt) {
           <ExternalLink class="h-3.5 w-3.5" />
           <span>Lihat di Marketplace</span>
         </RouterLink>
+        <button
+          v-else-if="event.publication_status !== 'Suspended'"
+          type="button"
+          :disabled="publishing"
+          @click="publishCurrentEvent"
+          class="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#72a5e4] px-5 py-2.5 text-xs font-bold text-black hover:bg-[#5c93d9] transition-colors cursor-pointer disabled:opacity-50"
+        >
+          <Globe class="h-3.5 w-3.5" />
+          <span>{{ publishing ? 'Mempublikasikan...' : 'Publish Event & Tiket' }}</span>
+        </button>
         <button
           @click="openCreateTicket"
           class="rounded-full bg-black px-6 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors cursor-pointer"

@@ -3,7 +3,7 @@ import { RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { formatDate } from '@/utils/formatters'
-import { Trash2, Pencil, Globe, EyeOff, Send } from 'lucide-vue-next'
+import { Trash2, Pencil, Globe, EyeOff } from 'lucide-vue-next'
 
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
@@ -16,15 +16,6 @@ async function duplicate(evt) {
     }
   } catch (err) {
     toast.error(err?.message || 'Gagal menduplikasi event.')
-  }
-}
-
-async function submitReview(evt) {
-  try {
-    await store.submitEventReview(evt.id)
-    toast.success(`Event "${evt.title}" diajukan untuk review Admin.`)
-  } catch (err) {
-    toast.error(err?.message || 'Gagal mengajukan review.')
   }
 }
 
@@ -72,7 +63,7 @@ async function removeEvent(evt) {
           </span>
         </div>
         <p class="text-xs text-slate-600">
-          Kelola seluruh event organisasi, status review marketplace, dan konfigurasi modular.
+          Kelola seluruh event organisasi, publikasi marketplace, dan konfigurasi modular.
         </p>
       </div>
 
@@ -126,23 +117,16 @@ async function removeEvent(evt) {
             <Pencil class="h-3 w-3" /> Edit
           </RouterLink>
           <button
-            v-if="!evt.publication_status || evt.publication_status === 'Unpublished' || evt.publication_status === 'Rejected'"
-            @click="submitReview(evt)"
-            class="inline-flex items-center gap-1 rounded-full border border-black bg-[#fafaf9] px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-slate-100 transition-colors"
-          >
-            <Send class="h-3 w-3" /> Ajukan Review
-          </button>
-          <button
-            v-else-if="evt.publication_status === 'Approved'"
+            v-if="evt.publication_status !== 'Published' && evt.publication_status !== 'Suspended'"
             @click="publish(evt)"
-            class="inline-flex items-center gap-1 rounded-full border border-black bg-emerald-200 px-3.5 py-1.5 text-xs font-bold text-black hover:bg-emerald-300 transition-colors"
+            class="inline-flex items-center gap-1 rounded-full border border-black bg-emerald-200 px-3.5 py-1.5 text-xs font-bold text-black hover:bg-emerald-300 transition-colors cursor-pointer"
           >
             <Globe class="h-3 w-3" /> Publish
           </button>
           <button
             v-else-if="evt.publication_status === 'Published'"
             @click="unpublish(evt)"
-            class="inline-flex items-center gap-1 rounded-full border border-black bg-amber-100 px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-amber-200 transition-colors"
+            class="inline-flex items-center gap-1 rounded-full border border-black bg-amber-100 px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-amber-200 transition-colors cursor-pointer"
           >
             <EyeOff class="h-3 w-3" /> Unpublish
           </button>

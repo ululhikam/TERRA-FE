@@ -125,21 +125,21 @@ async function handleCreate() {
         status: 'On Sale'
       }).catch(() => {})
 
-      let submittedForReview = false
+      let publishedDirectly = false
       if (publishImmediately.value) {
         try {
-          await store.submitEventForReview(evt.id)
-          submittedForReview = true
-        } catch (reviewErr) {
+          await store.publishEvent(evt.id)
+          publishedDirectly = true
+        } catch (pubErr) {
           toast.warning(
-            reviewErr?.message
-              ? `Event & tiket dibuat sebagai Draft, namun gagal mengajukan moderasi Admin: ${reviewErr.message}`
-              : 'Event & tiket dibuat sebagai Draft, namun gagal mengajukan moderasi Admin.'
+            pubErr?.message
+              ? `Event & tiket dibuat sebagai Draft, namun gagal mempublikasikan ke Marketplace: ${pubErr.message}`
+              : 'Event & tiket dibuat sebagai Draft, namun gagal mempublikasikan ke Marketplace.'
           )
         }
       }
-      if (submittedForReview) {
-        toast.success('Event & tiket berhasil dibuat dan diajukan untuk moderasi Admin!')
+      if (publishedDirectly) {
+        toast.success('Event & tiket berhasil dibuat dan langsung dipublikasikan ke Marketplace!')
       } else if (!publishImmediately.value) {
         toast.success('Event & tiket berhasil dibuat sebagai Draft.')
       }
@@ -392,7 +392,7 @@ async function handleCreate() {
 
         <label class="flex items-center gap-2.5 text-xs font-semibold text-black cursor-pointer pt-1">
           <input v-model="publishImmediately" type="checkbox" class="h-4 w-4 accent-black rounded" />
-          <span>Ajukan moderasi Admin agar segera dipublikasikan ke Marketplace</span>
+          <span>Langsung publikasikan event &amp; tiket ke Marketplace sekarang</span>
         </label>
       </div>
 

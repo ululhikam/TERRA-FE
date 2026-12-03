@@ -26,7 +26,7 @@ async function moderate(evt, action) {
         QUALITY CONTROL
       </span>
       <h1 class="text-3xl font-bold text-black font-sans">Event Moderation</h1>
-      <p class="text-xs text-slate-500">Review, setujui, tolak, atau suspend event sebelum tampil di marketplace.</p>
+      <p class="text-xs text-slate-500">Supervisi dan moderasi event yang tayang di marketplace.</p>
     </div>
 
     <div class="overflow-hidden rounded-xl border border-black bg-[#fafaf9]">

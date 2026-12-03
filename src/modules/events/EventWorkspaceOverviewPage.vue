@@ -1,11 +1,27 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
+import { useToastStore } from '@/stores/toast'
 import { formatDateTime } from '@/utils/formatters'
 
 const route = useRoute()
 const store = useEventWorkspaceStore()
+const toast = useToastStore()
+const publishing = ref(false)
+
+async function publishToMarketplace() {
+  if (!event.value || publishing.value) return
+  publishing.value = true
+  try {
+    await store.publishEvent(event.value.id)
+    toast.success(`Event "${event.value.title}" langsung dipublikasikan ke Marketplace.`)
+  } catch (err) {
+    toast.error(err?.message || 'Gagal mempublikasikan event.')
+  } finally {
+    publishing.value = false
+  }
+}
 
 const event = computed(() => store.events.find((e) => e.id === route.params.eventId) || store.activeEvent)
 
@@ -48,7 +64,7 @@ const readinessChecks = computed(() => {
     { label: 'Minimal 3 Modul Operasional Aktif', ok: (evt.enabled_modules || []).length >= 3 },
     { label: 'Konfigurasi Jenis Tiket & Kuota Siap', ok: (evt.ticket_types || []).length > 0 },
     { label: 'Milestone Timeline Panitia Ditetapkan', ok: eventTasks.value.length > 0 },
-    { label: 'Disetujui & Dipublikasikan di Marketplace', ok: evt.publication_status === 'Published' }
+    { label: 'Dipublikasikan di Marketplace', ok: evt.publication_status === 'Published' }
   ]
 })
 
@@ -130,6 +146,15 @@ const readinessPct = computed(() => {
       >
         Atur Modul
       </RouterLink>
+      <button
+        v-if="event.publication_status !== 'Published' && event.publication_status !== 'Suspended'"
+        type="button"
+        :disabled="publishing"
+        @click="publishToMarketplace"
+        class="rounded-full border border-black bg-[#72a5e4] px-7 py-2.5 text-xs font-bold text-black hover:bg-[#5c93d9] transition-colors cursor-pointer disabled:opacity-50"
+      >
+        {{ publishing ? 'Mempublikasikan...' : 'Publish ke Marketplace' }}
+      </button>
     </div>
 
     <!-- 2-Column Grid: Event Readiness Checklist & Timeline Task Prioritas -->
