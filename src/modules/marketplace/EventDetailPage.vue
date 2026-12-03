@@ -298,23 +298,23 @@ async function shareEvent() {
               class="group overflow-hidden rounded-2xl border-2 border-black bg-[#fafaf9] shadow-[4px_4px_0_#000] hover:-translate-y-0.5 transition-transform flex flex-col justify-between"
             >
               <div>
-                <div class="relative aspect-[4/3] w-full overflow-hidden border-b-2 border-black bg-white">
+                <div class="aspect-[4/3] w-full overflow-hidden border-b-2 border-black bg-white">
                   <img
                     :src="speakerAvatar(sp)"
                     :alt="sp.name"
                     @error="(e) => { e.target.src = speakerAvatar({ name: sp.name }) }"
                     class="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
                   />
+                </div>
+
+                <div class="p-4 sm:p-5 pt-4 space-y-1.5">
                   <span
-                    class="absolute left-3 top-3 rounded-full border border-black px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0_#000]"
+                    class="inline-block rounded-full border border-black px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider shadow-[2px_2px_0_#000]"
                     :class="String(sp.type || '').toLowerCase().includes('guest') ? 'bg-[#72a5e4] text-black' : 'bg-white text-black'"
                   >
                     {{ sp.type || 'PEMATERI' }}
                   </span>
-                </div>
-
-                <div class="p-4 space-y-1">
-                  <h4 class="text-base font-black text-black leading-snug">{{ sp.name }}</h4>
+                  <h4 class="text-base font-black text-black leading-snug pt-1">{{ sp.name }}</h4>
                   <p v-if="sp.role_title" class="text-xs font-medium text-slate-600 leading-snug">
                     {{ sp.role_title }}
                   </p>
