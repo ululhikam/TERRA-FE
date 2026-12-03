@@ -170,8 +170,8 @@ function getEventMeta(evt) {
 
 function handleSearch() {
   const query = {}
-  const combined = [searchQuery.value.trim(), selectedCity.value].filter(Boolean).join(' ')
-  if (combined) query.q = combined
+  if (searchQuery.value.trim()) query.q = searchQuery.value.trim()
+  if (selectedCity.value) query.location = selectedCity.value
   router.push({ path: '/events', query })
 }
 

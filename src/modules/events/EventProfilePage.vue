@@ -665,7 +665,7 @@ async function handleDeleteEvent() {
         </div>
         <div class="space-y-1">
           <label class="font-bold text-black">Nama Venue / Platform</label>
-          <input v-model="form.location_name" type="text" class="w-full rounded-lg border border-black bg-white p-2.5 text-black" />
+          <input v-model="form.location_name" type="text" placeholder="Contoh: Stadion Kridosono, Yogyakarta" class="w-full rounded-lg border border-black bg-white p-2.5 text-black" />
         </div>
         <div class="space-y-1">
           <label class="font-bold text-black">Kapasitas Peserta</label>
@@ -675,8 +675,8 @@ async function handleDeleteEvent() {
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
         <div class="space-y-1">
-          <label class="font-bold text-black">Alamat Lengkap</label>
-          <input v-model="form.address" type="text" class="w-full rounded-lg border border-black bg-white p-2.5 text-black" />
+          <label class="font-bold text-black">Alamat Lengkap (Cantumkan Kota)</label>
+          <input v-model="form.address" type="text" placeholder="Jl. Yos Sudarso, Kota Yogyakarta, DIY" class="w-full rounded-lg border border-black bg-white p-2.5 text-black" />
         </div>
         <div class="space-y-1">
           <label class="font-bold text-black">Tautan Online / Meeting (Opsional)</label>

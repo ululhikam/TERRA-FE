@@ -12,6 +12,10 @@ const props = defineProps({
   badge: {
     type: String,
     default: ''
+  },
+  searchQuery: {
+    type: String,
+    default: ''
   }
 })
 
@@ -56,6 +60,19 @@ const dateDisplay = computed(() => {
 
 const venueDisplay = computed(() => {
   return props.event?.venue_name || props.event?.location_name || 'Online Event'
+})
+
+const matchedSpeaker = computed(() => {
+  const q = String(props.searchQuery || '').trim().toLowerCase()
+  if (!q) return null
+  const speakers = Array.isArray(props.event?.speakers) ? props.event.speakers : []
+  const tokens = q.split(/\s+/).filter((t) => t.length >= 2)
+  return (
+    speakers.find((sp) => {
+      const hay = `${sp?.name || ''} ${sp?.role_title || ''} ${sp?.topic || ''}`.toLowerCase()
+      return hay.includes(q) || (tokens.length > 0 && tokens.every((t) => hay.includes(t)))
+    }) || null
+  )
 })
 </script>
 
@@ -117,6 +134,13 @@ const venueDisplay = computed(() => {
 
       <p class="mt-1 text-[11px] text-slate-500 truncate">
         {{ venueDisplay }}
+      </p>
+
+      <p
+        v-if="matchedSpeaker"
+        class="mt-1 inline-flex w-fit max-w-full items-center rounded-full border border-black/25 bg-[#72a5e4]/25 px-2 py-0.5 text-[10px] font-bold text-black truncate"
+      >
+        Lineup: {{ matchedSpeaker.name }}
       </p>
 
       <div class="mt-auto pt-2.5">

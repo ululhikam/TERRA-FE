@@ -627,7 +627,7 @@ const funEvents = computed(() => {
             <input
               v-model="search"
               type="text"
-              placeholder="Cari event, artis, festival, atau kota di TERRA..."
+              placeholder="Cari event, artis / guest star, pemateri, atau kota (mis. Jogja)..."
               class="w-full rounded-full border-[1.5px] border-black bg-white pl-10 pr-24 py-1.5 text-xs sm:text-[13px] text-black placeholder:text-slate-400 focus:border-black focus:bg-white focus:outline-hidden"
             />
             <button
@@ -920,7 +920,7 @@ const funEvents = computed(() => {
         <!-- Results Grid -->
         <div v-else-if="items.length" class="space-y-8">
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            <ExploreEventCard v-for="evt in items" :key="evt.id" :event="evt" />
+            <ExploreEventCard v-for="evt in items" :key="evt.id" :event="evt" :search-query="search" />
           </div>
 
           <!-- TERRA Pagination -->
