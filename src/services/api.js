@@ -39,7 +39,14 @@ api.interceptors.response.use(
         }
     if (Array.isArray(payload.details) && payload.details.length > 0) {
       const detailMessages = payload.details
-        .map((d) => (typeof d === 'string' ? d : d?.message || (d?.field ? `${d.field} tidak valid` : '')))
+        .map((d) => {
+          if (typeof d === 'string') return d
+          const fieldLabel = d?.path || d?.field || ''
+          const msg = d?.message || (fieldLabel ? `${fieldLabel} tidak valid` : '')
+          return fieldLabel && msg && !msg.toLowerCase().includes(fieldLabel.toLowerCase())
+            ? `${fieldLabel}: ${msg}`
+            : msg
+        })
         .filter(Boolean)
       if (detailMessages.length > 0) {
         payload.message = detailMessages.join(' • ')

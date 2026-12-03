@@ -209,35 +209,61 @@ function removeSchedule(idx) {
 
 async function saveChanges() {
   if (!event.value) return
-  if (!form.title.trim()) {
-    toast.error('Judul event wajib diisi.')
+  if (form.title.trim().length < 3) {
+    toast.error('Judul event minimal 3 karakter.')
     return
   }
-  if (form.start_at && form.end_at && new Date(form.end_at) < new Date(form.start_at)) {
+  if (!form.start_at || !form.end_at) {
+    toast.error('Waktu mulai dan selesai event wajib diisi.')
+    return
+  }
+  if (new Date(form.end_at) < new Date(form.start_at)) {
     toast.error('Waktu selesai event tidak boleh lebih awal dari waktu mulai.')
+    return
+  }
+  if (form.online_url?.trim() && !/^https?:\/\//i.test(form.online_url.trim())) {
+    toast.error('URL meeting online harus diawali http:// atau https://.')
     return
   }
   try {
     await store.updateEventProfile(event.value.id, {
-      title: form.title,
-      slug: form.slug || undefined,
-      category: form.category,
-      description: form.description,
-      poster_url: form.poster_url,
-      banner_url: form.banner_url,
-      location_type: form.location_type,
-      location_name: form.location_name,
-      address: form.address,
-      online_url: form.online_url || undefined,
+      title: form.title.trim(),
+      slug: form.slug?.trim() || undefined,
+      category: form.category || undefined,
+      description: form.description || '',
+      poster_url: form.poster_url?.trim() || '',
+      banner_url: form.banner_url?.trim() || '',
+      location_type: form.location_type || 'offline',
+      location_name: form.location_name || '',
+      address: form.address || '',
+      online_url: form.online_url?.trim() || '',
       start_at: form.start_at,
       end_at: form.end_at,
-      capacity: Number(form.capacity) || 100,
-      visibility: form.visibility,
-      status: form.status,
+      capacity: Math.max(0, Number(form.capacity) || 100),
+      visibility: form.visibility || 'public',
+      status: form.status || undefined,
       theme_color: form.theme_color || undefined,
-      gallery: [...form.gallery],
-      speakers: [...form.speakers],
-      schedules: [...form.schedules]
+      gallery: (form.gallery || []).filter((u) => typeof u === 'string' && u.trim()),
+      speakers: (form.speakers || []).map((s) => ({
+        ...s,
+        name: (s.name || '').trim() || 'Pemateri',
+        type: s.type || 'Pemateri',
+        role_title: s.role_title || '',
+        topic: s.topic || '',
+        avatar_url: s.avatar_url || ''
+      })),
+      schedules: (form.schedules || []).map((sc) => ({
+        ...sc,
+        title: (sc.title || '').trim() || 'Sesi Acara',
+        description: sc.description || '',
+        date: sc.date || '',
+        start_time: sc.start_time || '09:00',
+        end_time: sc.end_time || '10:00',
+        location: sc.location || 'Main Stage',
+        pic: sc.pic || '',
+        track: sc.track || '',
+        visibility: sc.visibility || 'public'
+      }))
     })
     toast.success('Perubahan profil & branding event berhasil disimpan!')
   } catch (err) {
