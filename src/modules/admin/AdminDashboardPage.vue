@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 
 const store = useEventWorkspaceStore()
@@ -10,6 +11,8 @@ const pendingCount = computed(() =>
 const totalOrganizations = computed(() => store.adminDashboard?.total_organizations ?? store.organizations.length)
 const totalEvents = computed(() => store.adminDashboard?.total_events ?? store.events.length)
 const totalIssuedTickets = computed(() => store.adminDashboard?.total_issued_tickets ?? store.myTickets.length)
+const openSystemLogs = computed(() => store.adminDashboard?.open_system_logs ?? 0)
+const criticalLogs24h = computed(() => store.adminDashboard?.critical_system_logs_24h ?? 0)
 </script>
 
 <template>
@@ -46,6 +49,24 @@ const totalIssuedTickets = computed(() => store.adminDashboard?.total_issued_tic
         <span class="text-3xl font-black text-black leading-none block">{{ totalIssuedTickets }}</span>
         <p class="text-[11px] text-slate-500 pt-2 border-t border-black/10">Tiket QR aktif</p>
       </div>
+    </div>
+
+    <div class="rounded-2xl border-2 border-black bg-white p-5 shadow-[4px_4px_0_#000] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <span class="text-[10px] font-bold uppercase tracking-widest text-slate-500 block">MONITORING ERROR &amp; KOMPLAIN USER</span>
+        <h2 class="text-lg font-black text-black">
+          {{ openSystemLogs }} Tiket Error Aktif • {{ criticalLogs24h }} Error Kritis (24 Jam)
+        </h2>
+        <p class="text-xs text-slate-600">
+          Lacak error API maupun runtime frontend berdasarkan Kode Tiket (<span class="font-mono font-bold">ERR-...</span> / <span class="font-mono font-bold">CLI-...</span>) dan email user.
+        </p>
+      </div>
+      <RouterLink
+        to="/admin/system-logs"
+        class="inline-flex items-center justify-center rounded-xl border-2 border-black bg-[#72a5e4] px-4 py-2.5 text-xs font-black text-black shadow-[3px_3px_0_#000] hover:-translate-y-0.5 transition-all shrink-0"
+      >
+        Buka System Logs ↗
+      </RouterLink>
     </div>
   </div>
 </template>

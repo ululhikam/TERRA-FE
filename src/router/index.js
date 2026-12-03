@@ -174,7 +174,8 @@ const routes = [
       { path: 'verifications', name: 'admin-verifications', component: () => import('@/modules/admin/OrganizerVerificationPage.vue') },
       { path: 'users-categories', name: 'admin-users-categories', component: () => import('@/modules/admin/AdminUsersCategoriesPage.vue') },
       { path: 'pricing', name: 'admin-pricing', component: () => import('@/modules/admin/AdminPricingPage.vue') },
-      { path: 'reports-orders', name: 'admin-reports-orders', component: () => import('@/modules/admin/AdminReportsOrdersPage.vue') }
+      { path: 'reports-orders', name: 'admin-reports-orders', component: () => import('@/modules/admin/AdminReportsOrdersPage.vue') },
+      { path: 'system-logs', name: 'admin-system-logs', component: () => import('@/modules/admin/AdminSystemLogsPage.vue') }
     ]
   }
 ]

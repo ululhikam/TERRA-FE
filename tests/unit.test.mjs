@@ -106,6 +106,26 @@ describe('useToastStore (Pinia)', () => {
     assert.equal(toast.toasts.length, 3)
     assert.ok(!toast.toasts.some((t) => t.id === firstId))
   })
+
+  it('attaches and consumes window.__terraLastErrorTicket on error toasts', () => {
+    const toast = useToastStore()
+    const prevWindow = globalThis.window
+    try {
+      globalThis.window = {
+        __terraLastErrorTicket: { code: 'ERR-261203-ABC123', at: Date.now() }
+      }
+      toast.error('Permintaan gagal diproses.')
+      assert.equal(toast.toasts.length, 1)
+      assert.equal(toast.toasts[0].ticketCode, 'ERR-261203-ABC123')
+      assert.equal(globalThis.window.__terraLastErrorTicket, null)
+    } finally {
+      if (prevWindow === undefined) {
+        delete globalThis.window
+      } else {
+        globalThis.window = prevWindow
+      }
+    }
+  })
 })
 
 describe('QR payload generation and parsing', () => {

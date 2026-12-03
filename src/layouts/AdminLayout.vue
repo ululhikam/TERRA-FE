@@ -11,6 +11,7 @@ import {
   Building2,
   Users,
   Store,
+  Bug,
   LogOut
 } from 'lucide-vue-next'
 
@@ -94,6 +95,14 @@ async function handleLogout() {
             >
               <Store class="h-4 w-4 shrink-0 text-black" />
               <span>Reports &amp; Orders</span>
+            </RouterLink>
+            <RouterLink
+              to="/admin/system-logs"
+              active-class="bg-[#72a5e4] border border-black text-black font-semibold"
+              class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs text-slate-800 hover:bg-slate-100 transition-colors"
+            >
+              <Bug class="h-4 w-4 shrink-0 text-black" />
+              <span>System Logs &amp; Error</span>
             </RouterLink>
           </nav>
         </div>

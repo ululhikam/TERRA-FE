@@ -1275,6 +1275,26 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     return res?.data || null
   }
 
+  async function fetchAdminSystemLogs(params = {}) {
+    const res = await api.get('/admin/system-logs', { params })
+    return res?.data || { items: [], pagination: { page: 1, limit: 50, total: 0, total_pages: 1 }, summary: {} }
+  }
+
+  async function fetchAdminSystemLogDetail(idOrCode) {
+    const res = await api.get(`/admin/system-logs/${encodeURIComponent(String(idOrCode || ''))}`)
+    return res?.data || null
+  }
+
+  async function updateAdminSystemLog(id, payload) {
+    const res = await api.patch(`/admin/system-logs/${encodeURIComponent(String(id || ''))}`, payload)
+    return res?.data || null
+  }
+
+  async function bulkUpdateAdminSystemLogs(payload) {
+    const res = await api.post('/admin/system-logs/bulk-update', payload)
+    return res?.data || null
+  }
+
   return {
     organizations,
     marketplaceOrganizers,
@@ -1418,6 +1438,10 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     markNotificationRead,
     forgotPassword,
     resetPassword,
+    fetchAdminSystemLogs,
+    fetchAdminSystemLogDetail,
+    updateAdminSystemLog,
+    bulkUpdateAdminSystemLogs,
     resetWorkspace
   }
 })

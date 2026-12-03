@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { rememberErrorTicket, reportClientError } from './errorTracker'
 
 const api = axios.create({
   baseURL:
@@ -31,12 +32,33 @@ api.interceptors.response.use(
   (error) => {
     const status = error?.response?.status
     const rawPayload = error?.response?.data?.error
+    let ticketCode = error?.response?.data?.ticketCode || rawPayload?.ticket_code || null
+    const requestId = error?.response?.data?.requestId || null
     const payload = rawPayload
       ? { ...rawPayload }
       : {
           code: 'NETWORK_ERROR',
           message: error.message || 'Gagal terhubung ke server API.'
         }
+    if (!error?.response && !String(error?.config?.url || '').includes('/system-logs/client')) {
+      ticketCode =
+        reportClientError({
+          message: payload.message,
+          error_code: payload.code || 'NETWORK_ERROR',
+          severity: 'error',
+          path: String(error?.config?.url || window.location.pathname),
+          http_method: String(error?.config?.method || 'GET').toUpperCase(),
+          status_code: 0,
+          component: 'AxiosClient'
+        }) || ticketCode
+    }
+    if (ticketCode) {
+      payload.ticket_code = ticketCode
+      rememberErrorTicket(ticketCode)
+    }
+    if (requestId) {
+      payload.request_id = requestId
+    }
     if (Array.isArray(payload.details) && payload.details.length > 0) {
       const detailMessages = payload.details
         .map((d) => {
