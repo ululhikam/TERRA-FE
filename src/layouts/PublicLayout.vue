@@ -592,9 +592,6 @@ function scrollToTop() {
                 <li>
                   <a href="/#how-it-works" class="hover:text-black hover:underline">Cara Kerja</a>
                 </li>
-                <li>
-                  <RouterLink to="/admin/login" class="hover:text-black hover:underline">Admin Console</RouterLink>
-                </li>
               </ul>
             </div>
           </div>
