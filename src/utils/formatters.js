@@ -41,10 +41,29 @@ export function slugify(text) {
 
 export function sanitizeCsvCell(val) {
   let str = String(val ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim()
   if (/^[=+\-@\t\r]/.test(str) && !/^-\d+(\.\d+)?$/.test(str)) {
     str = `'${str}`
   }
   return `"${str.replace(/"/g, '""')}"`
+}
+
+export function formatCsvPhone(phone) {
+  const raw = String(phone ?? '').trim()
+  if (!raw) return '-'
+  return raw.replace(/^\+62\s*/, '0').replace(/\s+/g, ' ').trim()
+}
+
+export function buildCleanCsv(headers = [], rows = [], options = {}) {
+  const delimiter =
+    options.delimiter ||
+    ((1.1).toLocaleString().includes(',') ? ';' : ',')
+  const lines = [
+    headers.map((h) => sanitizeCsvCell(h)).join(delimiter),
+    ...rows.map((r) => r.map((v) => sanitizeCsvCell(v)).join(delimiter))
+  ]
+  return `\uFEFF${lines.join('\r\n')}`
 }
 
 export function safeHttpUrl(url) {

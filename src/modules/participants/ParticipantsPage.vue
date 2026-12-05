@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
-import { sanitizeCsvCell } from '@/utils/formatters'
+import { buildCleanCsv, formatCsvPhone, formatDateTime, slugify } from '@/utils/formatters'
 import { Download, X, Pencil, Trash2 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -19,6 +19,8 @@ const editingParticipantId = ref(null)
 const manualName = ref('')
 const manualEmail = ref('')
 const manualPhone = ref('')
+const manualInstitution = ref('')
+const manualMemberId = ref('')
 const manualTicketType = ref('')
 const manualStatus = ref('Confirmed')
 const manualCheckedIn = ref(false)
@@ -44,6 +46,14 @@ watch(eventId, (nextId) => {
   ensureParticipantsLoaded(nextId)
 })
 
+function getInstitution(p) {
+  return String(p?.registration_data?.institution || p?.institution || '').trim()
+}
+
+function getMemberId(p) {
+  return String(p?.registration_data?.member_id || p?.member_id || '').trim()
+}
+
 const participantsList = computed(() => {
   let list = store.participants.filter((p) => !p.event_id || p.event_id === eventId.value)
 
@@ -56,7 +66,9 @@ const participantsList = computed(() => {
       (p) =>
         (p.full_name || '').toLowerCase().includes(q) ||
         (p.email || '').toLowerCase().includes(q) ||
-        (p.ticket_code || '').toLowerCase().includes(q)
+        (p.ticket_code || '').toLowerCase().includes(q) ||
+        getInstitution(p).toLowerCase().includes(q) ||
+        getMemberId(p).toLowerCase().includes(q)
     )
   }
   return list
@@ -67,6 +79,8 @@ function openCreateParticipant() {
   manualName.value = ''
   manualEmail.value = ''
   manualPhone.value = ''
+  manualInstitution.value = ''
+  manualMemberId.value = ''
   manualTicketType.value = event.value?.ticket_types?.[0]?.name || 'General Admission'
   manualStatus.value = 'Confirmed'
   manualCheckedIn.value = false
@@ -78,6 +92,8 @@ function openEditParticipant(p) {
   manualName.value = p.full_name || ''
   manualEmail.value = p.email || ''
   manualPhone.value = p.phone || ''
+  manualInstitution.value = getInstitution(p)
+  manualMemberId.value = getMemberId(p)
   manualTicketType.value = p.ticket_type || event.value?.ticket_types?.[0]?.name || ''
   manualStatus.value = p.registration_status || 'Confirmed'
   manualCheckedIn.value = Boolean(p.checked_in)
@@ -93,6 +109,25 @@ async function saveParticipant() {
     toast.error('Masukkan alamat email peserta yang valid.')
     return
   }
+  const existingParticipant = editingParticipantId.value
+    ? store.participants.find((p) => p.id === editingParticipantId.value)
+    : null
+  const nextRegData = {
+    ...(existingParticipant?.registration_data && typeof existingParticipant.registration_data === 'object'
+      ? existingParticipant.registration_data
+      : {})
+  }
+  if (manualInstitution.value.trim()) {
+    nextRegData.institution = manualInstitution.value.trim()
+  } else {
+    delete nextRegData.institution
+  }
+  if (manualMemberId.value.trim()) {
+    nextRegData.member_id = manualMemberId.value.trim()
+  } else {
+    delete nextRegData.member_id
+  }
+
   savingParticipant.value = true
   try {
     if (editingParticipantId.value) {
@@ -102,7 +137,8 @@ async function saveParticipant() {
         phone: manualPhone.value || '',
         ticket_type: manualTicketType.value || undefined,
         registration_status: manualStatus.value,
-        checked_in: manualCheckedIn.value
+        checked_in: manualCheckedIn.value,
+        registration_data: nextRegData
       })
       toast.success(`Data peserta "${manualName.value.trim()}" diperbarui.`)
     } else {
@@ -110,7 +146,8 @@ async function saveParticipant() {
         full_name: manualName.value.trim(),
         email: manualEmail.value.trim(),
         phone: manualPhone.value || '081200000000',
-        ticket_type: manualTicketType.value || event.value?.ticket_types?.[0]?.name || 'General Admission'
+        ticket_type: manualTicketType.value || event.value?.ticket_types?.[0]?.name || 'General Admission',
+        ...(Object.keys(nextRegData).length ? { registration_data: nextRegData } : {})
       })
       toast.success('Peserta manual on-the-spot berhasil didaftarkan.')
     }
@@ -166,26 +203,43 @@ async function removeParticipant(p) {
 }
 
 function exportCSV() {
-  const rows = [
-    ['Nama', 'Email', 'Telepon', 'Tiket', 'Kode Tiket', 'Status Check-in'],
-    ...participantsList.value.map((p) => [
-      p.full_name,
-      p.email,
-      p.phone,
-      p.ticket_type,
-      p.ticket_code,
-      p.checked_in ? 'Hadir' : 'Belum Check-in'
-    ])
+  const headers = [
+    'No',
+    'Nama Lengkap',
+    'Email',
+    'No. WhatsApp',
+    'Asal Institusi',
+    'NIM / ID Anggota',
+    'Tipe Tiket',
+    'Kode Tiket',
+    'Status Order',
+    'Status Kehadiran',
+    'Waktu Daftar'
   ]
-  const csv = rows.map((r) => r.map((v) => sanitizeCsvCell(v)).join(',')).join('\n')
+  const rows = participantsList.value.map((p, idx) => [
+    idx + 1,
+    p.full_name || '-',
+    p.email || '-',
+    formatCsvPhone(p.phone),
+    getInstitution(p) || '-',
+    getMemberId(p) || '-',
+    p.ticket_type || '-',
+    p.ticket_code || '-',
+    p.registration_status || 'Confirmed',
+    p.checked_in ? 'Sudah Hadir' : 'Belum Check-in',
+    p.created_at ? formatDateTime(p.created_at) : '-'
+  ])
+  const csv = buildCleanCsv(headers, rows)
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
+  const baseName = slugify(event.value?.title || '') || eventId.value
+  const dateStamp = new Date().toISOString().slice(0, 10)
   link.href = url
-  link.download = `participants-${eventId.value}.csv`
+  link.download = `daftar-peserta-${baseName}-${dateStamp}.csv`
   link.click()
   URL.revokeObjectURL(url)
-  toast.success('Daftar data peserta & QR tiket CSV berhasil diekspor.')
+  toast.success(`${participantsList.value.length} data peserta berhasil diekspor ke CSV.`)
 }
 </script>
 
@@ -233,7 +287,7 @@ function exportCSV() {
         <input
           v-model="search"
           type="text"
-          placeholder="Cari berdasarkan nama peserta, email, atau kode tiket..."
+          placeholder="Cari nama peserta, email, asal institusi, NIM, atau kode tiket..."
           class="w-full rounded-full border border-black bg-white px-5 py-2.5 text-xs text-black placeholder:text-slate-400 focus:outline-hidden"
         />
       </div>
@@ -258,6 +312,7 @@ function exportCSV() {
           <thead class="bg-[#72a5e4]/30 border-b border-black text-[10px] font-bold uppercase text-slate-800">
             <tr>
               <th class="py-3.5 px-6">DATA PESERTA</th>
+              <th class="py-3.5 px-6">ASAL INSTITUSI</th>
               <th class="py-3.5 px-6">TIPE TIKET</th>
               <th class="py-3.5 px-6">KODE TIKET</th>
               <th class="py-3.5 px-6">STATUS ORDER</th>
@@ -269,7 +324,11 @@ function exportCSV() {
             <tr v-for="p in participantsList" :key="p.id" class="hover:bg-slate-50/50">
               <td class="py-4 px-6">
                 <p class="font-bold text-black text-sm">{{ p.full_name }}</p>
-                <p class="text-[11px] text-slate-500 font-mono">{{ p.email }} • {{ p.phone }}</p>
+                <p class="text-[11px] text-slate-500 font-mono">{{ p.email }} • {{ p.phone || '-' }}</p>
+              </td>
+              <td class="py-4 px-6 max-w-[220px]">
+                <p class="font-semibold text-slate-800 break-words">{{ getInstitution(p) || '-' }}</p>
+                <p v-if="getMemberId(p)" class="text-[11px] font-mono text-slate-500">ID: {{ getMemberId(p) }}</p>
               </td>
               <td class="py-4 px-6 text-slate-800 font-medium">{{ p.ticket_type }}</td>
               <td class="py-4 px-6 font-mono font-bold text-slate-700">{{ p.ticket_code }}</td>
@@ -331,7 +390,7 @@ function exportCSV() {
               </td>
             </tr>
             <tr v-if="!participantsList.length">
-              <td colspan="6" class="py-8 px-6 text-center text-slate-500">
+              <td colspan="7" class="py-8 px-6 text-center text-slate-500">
                 Belum ada peserta sesuai filter pencarian.
               </td>
             </tr>
@@ -405,6 +464,28 @@ function exportCSV() {
                 v-model="manualTicketType"
                 type="text"
                 placeholder="General Admission"
+                class="w-full rounded-xl border border-black p-2.5 text-black focus:outline-hidden"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="font-bold text-black">Asal Institusi / Fakultas</label>
+              <input
+                v-model="manualInstitution"
+                type="text"
+                placeholder="Contoh: Fakultas Teknik / Umum"
+                class="w-full rounded-xl border border-black p-2.5 text-black focus:outline-hidden"
+              />
+            </div>
+
+            <div class="space-y-1">
+              <label class="font-bold text-black">NIM / ID Anggota</label>
+              <input
+                v-model="manualMemberId"
+                type="text"
+                placeholder="Opsional"
                 class="w-full rounded-xl border border-black p-2.5 text-black focus:outline-hidden"
               />
             </div>

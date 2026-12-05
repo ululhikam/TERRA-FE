@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
-import { sanitizeCsvCell } from '@/utils/formatters'
+import { buildCleanCsv, slugify } from '@/utils/formatters'
 import { createCameraQrScanner, scanTicketQrFromFile, parseScannedQrPayload } from '@/utils/qrCode'
 import {
   Scan,
@@ -344,27 +344,34 @@ function handleManual() {
 }
 
 function exportCheckinsCsv() {
-  const rows = [
-    ['Kode Tiket', 'Nama Peserta', 'Kategori Tiket', 'Gate/Station', 'Waktu Check-in'],
-    ...recentCheckIns.value.map((l) => [
-      l.ticket_code,
-      l.participant_name,
-      l.ticket_type,
-      l.station,
-      l.checked_in_at
-    ])
-  ]
-  const csv = rows
-    .map((r) => r.map((v) => sanitizeCsvCell(v)).join(','))
-    .join('\n')
+  const byCode = new Map(
+    eventParticipants.value.map((p) => [String(p.ticket_code || '').toUpperCase(), p])
+  )
+  const headers = ['No', 'Kode Tiket', 'Nama Peserta', 'Asal Institusi', 'Kategori Tiket', 'Gate/Station', 'Waktu Check-in']
+  const rows = recentCheckIns.value.map((l, idx) => {
+    const pt = byCode.get(String(l.ticket_code || '').toUpperCase())
+    const institution = pt?.registration_data?.institution || pt?.institution || '-'
+    return [
+      idx + 1,
+      l.ticket_code || '-',
+      l.participant_name || '-',
+      institution,
+      l.ticket_type || '-',
+      l.station || '-',
+      formatCheckInTime(l.checked_in_at)
+    ]
+  })
+  const csv = buildCleanCsv(headers, rows)
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
+  const baseName = slugify(currentEvent.value?.title || '') || eventId.value
+  const dateStamp = new Date().toISOString().slice(0, 10)
   link.href = url
-  link.download = `checkins-${eventId.value}.csv`
+  link.download = `riwayat-checkin-${baseName}-${dateStamp}.csv`
   link.click()
   URL.revokeObjectURL(url)
-  toast.success('Log check-in CSV berhasil diekspor.')
+  toast.success(`${recentCheckIns.value.length} log check-in CSV berhasil diekspor.`)
 }
 
 onMounted(() => {

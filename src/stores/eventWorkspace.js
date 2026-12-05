@@ -645,12 +645,13 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     })
   }
 
-  async function addManualParticipant(eventId, { full_name, email, phone, ticket_type }) {
+  async function addManualParticipant(eventId, { full_name, email, phone, ticket_type, registration_data }) {
     const res = await api.post(`/events/${eventId}/participants`, {
       full_name,
       email,
       phone,
-      ticket_type
+      ticket_type,
+      ...(registration_data && Object.keys(registration_data).length ? { registration_data } : {})
     })
     if (res?.data) {
       const rawParticipant = res.data?.participant || res.data

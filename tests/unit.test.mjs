@@ -8,6 +8,8 @@ import {
   formatDateTime,
   formatCurrency,
   slugify,
+  formatCsvPhone,
+  buildCleanCsv,
   resolveLineupMeta,
   buildEventSearchRecommendations
 } from '../src/utils/formatters.js'
@@ -86,6 +88,19 @@ describe('formatters utilities', () => {
   it('slugifies titles cleanly', () => {
     assert.equal(slugify('DEMAFEST 2026: Resonansi Dewantara!'), 'demafest-2026-resonansi-dewantara')
     assert.equal(slugify('  Multiple   Spaces & Symbols  '), 'multiple-spaces-symbols')
+  })
+
+  it('formats CSV phones and builds clean BOM-prefixed RFC4180 CSV', () => {
+    assert.equal(formatCsvPhone('+62 812-3456-7890'), '0812-3456-7890')
+    assert.equal(formatCsvPhone(''), '-')
+
+    const csv = buildCleanCsv(
+      ['No', 'Nama', 'Asal Institusi'],
+      [[1, 'Budi\nSantoso', '=HYPERLINK("bad")']],
+      { delimiter: ',' }
+    )
+    assert.ok(csv.startsWith('\uFEFF"No","Nama","Asal Institusi"\r\n'))
+    assert.ok(csv.includes('"1","Budi Santoso","\'=HYPERLINK(""bad"")"'))
   })
 })
 
