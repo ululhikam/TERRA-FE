@@ -22,7 +22,7 @@ async function generate() {
   try {
     dataUrl.value = await generateTicketQrDataUrl(props.value, {
       width: props.size,
-      margin: 1
+      margin: 3
     })
   } catch {
     dataUrl.value = ''

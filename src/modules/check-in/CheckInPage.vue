@@ -23,6 +23,7 @@ import {
   Volume2,
   VolumeX,
   FlipHorizontal2,
+  Flashlight,
   Sparkles,
   ShieldCheck
 } from 'lucide-vue-next'
@@ -49,6 +50,8 @@ const isPageFullscreen = ref(true)
 const isNativeFullscreen = ref(false)
 const cameraFacingMode = ref('environment')
 const isCameraMirrored = ref(false)
+const torchSupported = ref(false)
+const torchEnabled = ref(false)
 const soundEnabled = ref(true)
 const activeHudPanel = ref(null) // 'manual' | 'search' | 'logs' | null
 const scanFlashState = ref('idle') // 'idle' | 'success' | 'error'
@@ -215,10 +218,8 @@ async function startScanner() {
   await nextTick()
   enterNativeFullscreen()
 
-  // Pass qrbox: null so html5-qrcode scans full frame cleanly without injecting broken #qr-shaded-region
   scannerController = createCameraQrScanner('qr-reader', {
-    fps: 15,
-    qrbox: null,
+    fps: 12,
     cooldownMs: 3000,
     onDecode: async (decodedText) => {
       await processCode(decodedText)
@@ -231,12 +232,16 @@ async function startScanner() {
 
   try {
     await scannerController.start({ facingMode: cameraFacingMode.value })
+    torchSupported.value = scannerController.hasTorch()
+    torchEnabled.value = scannerController.getTorchState()
   } catch {
     if (scannerController) {
       await scannerController.stop().catch(() => {})
       scannerController = null
     }
     scannerActive.value = false
+    torchSupported.value = false
+    torchEnabled.value = false
     cameraError.value =
       'Kamera tidak terdeteksi atau izin ditolak. Gunakan Scan Gambar QR atau input manual.'
   }
@@ -248,7 +253,14 @@ async function stopScanner() {
     scannerController = null
   }
   scannerActive.value = false
+  torchSupported.value = false
+  torchEnabled.value = false
   activeHudPanel.value = null
+}
+
+async function toggleTorch() {
+  if (!scannerController?.hasTorch?.()) return
+  torchEnabled.value = await scannerController.toggleTorch()
 }
 
 async function switchCamera() {
@@ -902,6 +914,18 @@ onBeforeUnmount(() => {
             <span class="sm:hidden rounded-full border border-black bg-[#72a5e4] px-2.5 py-1 text-[11px] font-black text-black">
               {{ checkedInCount }}/{{ totalParticipants }}
             </span>
+
+            <!-- Torch / Flash Toggle (when supported by device) -->
+            <button
+              v-if="torchSupported"
+              type="button"
+              @click="toggleTorch"
+              :title="torchEnabled ? 'Matikan Senter' : 'Nyalakan Senter'"
+              class="h-9 w-9 rounded-xl border border-white/15 hover:bg-white/15 flex items-center justify-center transition-colors cursor-pointer"
+              :class="torchEnabled ? 'bg-[#72a5e4] text-black border-black' : 'bg-white/8 text-white'"
+            >
+              <Flashlight class="h-4 w-4" />
+            </button>
 
             <!-- Sound Beep Toggle -->
             <button

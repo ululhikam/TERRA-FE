@@ -391,7 +391,7 @@ onMounted(async () => {
             class="p-2.5 border-2 border-black rounded-2xl bg-white shadow-[3px_3px_0px_#000] active:scale-95 transition-all duration-200 hover:scale-103 cursor-pointer"
             title="Klik untuk perbesar QR Code"
           >
-            <QrCodeCanvas :value="getTicketQrValue(tkt)" :src="tkt.qr_data_url" :size="136" />
+            <QrCodeCanvas :value="getTicketQrValue(tkt)" :src="tkt.qr_data_url" :size="168" />
           </button>
           <span class="text-[11px] font-mono font-bold text-slate-700 tracking-wider">
             Ketuk QR untuk Fullscreen
@@ -441,7 +441,7 @@ onMounted(async () => {
 
           <div class="flex justify-center">
             <div class="p-3 rounded-2xl border border-black bg-white">
-              <QrCodeCanvas :value="getTicketQrValue(enlargedTicket)" :src="enlargedTicket.qr_data_url" :size="240" />
+              <QrCodeCanvas :value="getTicketQrValue(enlargedTicket)" :src="enlargedTicket.qr_data_url" :size="280" />
             </div>
           </div>
 
