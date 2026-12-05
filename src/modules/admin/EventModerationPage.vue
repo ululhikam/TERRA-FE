@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
@@ -31,6 +31,15 @@ const evtForm = reactive({
   is_featured: false,
   description: ''
 })
+
+watch(
+  () => evtForm.publication_status,
+  (nextPub) => {
+    if (nextPub === 'Published' && ['Draft', 'Preparation'].includes(evtForm.status)) {
+      evtForm.status = 'Published'
+    }
+  }
+)
 
 const filteredEvents = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -171,6 +180,19 @@ async function moderate(evt, action) {
       return
     }
 
+    if (action === 'publish') {
+      const ok = await confirmStore.open({
+        title: 'Publikasikan Event',
+        message: `Publikasikan event "${evt.title}" langsung ke marketplace?`,
+        confirmText: 'Ya, Publish',
+        variant: 'primary'
+      })
+      if (!ok) return
+      await store.adminPublishEvent(evt.id)
+      toast.success(`Event "${evt.title}" berhasil dipublikasikan ke marketplace.`)
+      return
+    }
+
     if (action === 'unpublish') {
       const ok = await confirmStore.open({
         title: 'Tarik Publikasi Event',
@@ -294,6 +316,14 @@ async function removeEvent(evt) {
                   <Pencil class="h-3 w-3" /> Edit
                 </button>
                 <button
+                  v-if="evt.publication_status !== 'Published'"
+                  @click="moderate(evt, 'publish')"
+                  class="rounded-full border border-black bg-emerald-300 px-2.5 py-1 text-[11px] font-bold text-black hover:bg-emerald-400 cursor-pointer"
+                >
+                  Publish
+                </button>
+                <button
+                  v-if="!['Published', 'Approved'].includes(evt.publication_status)"
                   @click="moderate(evt, 'approve')"
                   class="rounded-full border border-black bg-[#72a5e4] px-2.5 py-1 text-[11px] font-bold text-black hover:bg-[#5c93d9] cursor-pointer"
                 >

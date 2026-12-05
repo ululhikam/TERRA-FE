@@ -964,6 +964,12 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     return res?.data
   }
 
+  async function adminPublishEvent(eventId) {
+    const res = await api.post(`/admin/events/${eventId}/publish`)
+    if (res?.data) upsertListItem(events, res.data)
+    return res?.data || null
+  }
+
   async function adminUnpublishEvent(eventId) {
     const res = await api.post(`/admin/events/${eventId}/unpublish`)
     if (res?.data) upsertListItem(events, res.data)
@@ -1594,6 +1600,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     updateTeamMember,
     removeTeamMember,
     updateModeration,
+    adminPublishEvent,
     adminUnpublishEvent,
     adminCreateEvent,
     adminUpdateEvent,
