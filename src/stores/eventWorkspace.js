@@ -653,13 +653,14 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
       ticket_type
     })
     if (res?.data) {
+      const rawParticipant = res.data?.participant || res.data
       const created = {
-        ...res.data.participant,
-        ticket_code: res.data.ticket?.ticket_code || res.data.participant?.ticket_code,
-        ticket_type: res.data.participant?.ticket_type || ticket_type
+        ...rawParticipant,
+        ticket_code: res.data?.ticket?.ticket_code || rawParticipant?.ticket_code,
+        ticket_type: rawParticipant?.ticket_type || ticket_type
       }
       participants.value.unshift(created)
-      if (res.data.ticket) {
+      if (res.data?.ticket) {
         myTickets.value.unshift(res.data.ticket)
       }
       return created

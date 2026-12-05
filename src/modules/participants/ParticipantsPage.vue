@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
@@ -23,9 +23,26 @@ const manualTicketType = ref('')
 const manualStatus = ref('Confirmed')
 const manualCheckedIn = ref(false)
 const savingParticipant = ref(false)
+const togglingId = ref('')
+const confirmingId = ref('')
 
 const eventId = computed(() => route.params.eventId || store.activeEvent?.id || 'evt-1')
 const event = computed(() => store.events.find((e) => e.id === eventId.value) || store.activeEvent)
+
+async function ensureParticipantsLoaded(id) {
+  if (!id) return
+  if (store.activeEvent?.id !== id) {
+    await store.fetchEventWorkspace(id).catch(() => {})
+  }
+}
+
+onMounted(() => {
+  ensureParticipantsLoaded(eventId.value)
+})
+
+watch(eventId, (nextId) => {
+  ensureParticipantsLoaded(nextId)
+})
 
 const participantsList = computed(() => {
   let list = store.participants.filter((p) => !p.event_id || p.event_id === eventId.value)
@@ -106,12 +123,29 @@ async function saveParticipant() {
 }
 
 async function toggleCheckIn(p) {
+  if (!p?.id || togglingId.value === p.id) return
+  togglingId.value = p.id
   try {
     const next = !p.checked_in
     await store.updateParticipant(p.id, { checked_in: next })
     toast.success(`${p.full_name} ditandai ${next ? 'Sudah Hadir' : 'Belum Check-in'}.`)
   } catch (err) {
     toast.error(err?.message || 'Gagal mengubah status kehadiran.')
+  } finally {
+    togglingId.value = ''
+  }
+}
+
+async function confirmParticipant(p) {
+  if (!p?.id || confirmingId.value === p.id) return
+  confirmingId.value = p.id
+  try {
+    await store.updateParticipant(p.id, { registration_status: 'Confirmed' })
+    toast.success(`Status peserta "${p.full_name}" dikonfirmasi.`)
+  } catch (err) {
+    toast.error(err?.message || 'Gagal mengonfirmasi peserta.')
+  } finally {
+    confirmingId.value = ''
   }
 }
 
@@ -240,20 +274,41 @@ function exportCSV() {
               <td class="py-4 px-6 text-slate-800 font-medium">{{ p.ticket_type }}</td>
               <td class="py-4 px-6 font-mono font-bold text-slate-700">{{ p.ticket_code }}</td>
               <td class="py-4 px-6">
-                <span class="rounded-full border border-black bg-[#72a5e4] px-3 py-1 text-xs font-semibold text-black inline-flex items-center gap-1.5">
-                  <span>●</span>
-                  <span>{{ p.registration_status || 'Confirmed' }}</span>
-                </span>
+                <div class="inline-flex flex-wrap items-center gap-1.5">
+                  <span
+                    class="rounded-full border border-black px-3 py-1 text-xs font-semibold text-black inline-flex items-center gap-1.5"
+                    :class="
+                      p.registration_status === 'Confirmed' || !p.registration_status
+                        ? 'bg-[#72a5e4]'
+                        : p.registration_status === 'Pending'
+                          ? 'bg-amber-200'
+                          : 'bg-rose-100 text-rose-800'
+                    "
+                  >
+                    <span>●</span>
+                    <span>{{ p.registration_status || 'Confirmed' }}</span>
+                  </span>
+                  <button
+                    v-if="p.registration_status === 'Pending'"
+                    @click="confirmParticipant(p)"
+                    :disabled="confirmingId === p.id"
+                    title="Konfirmasi peserta secara manual"
+                    class="rounded-full border border-black bg-white px-2.5 py-1 text-[11px] font-bold text-black hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                  >
+                    {{ confirmingId === p.id ? '...' : 'Konfirmasi' }}
+                  </button>
+                </div>
               </td>
               <td class="py-4 px-6">
                 <button
                   @click="toggleCheckIn(p)"
+                  :disabled="togglingId === p.id"
                   :title="p.checked_in ? 'Klik untuk batalkan check-in' : 'Klik untuk tandai hadir'"
-                  class="rounded-full border border-black px-3 py-1 text-xs inline-flex items-center gap-1.5 transition-colors"
+                  class="rounded-full border border-black px-3 py-1 text-xs inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
                   :class="p.checked_in ? 'bg-[#72a5e4] font-bold text-black' : 'bg-white font-semibold text-slate-700 hover:bg-slate-100'"
                 >
                   <span>{{ p.checked_in ? '✓' : '●' }}</span>
-                  <span>{{ p.checked_in ? 'Hadir (Scanned)' : 'Belum Check-in' }}</span>
+                  <span>{{ togglingId === p.id ? 'Menyimpan...' : p.checked_in ? 'Hadir (Scanned)' : 'Belum Check-in' }}</span>
                 </button>
               </td>
               <td class="py-4 px-6 text-right">
