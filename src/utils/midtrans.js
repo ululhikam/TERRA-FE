@@ -177,3 +177,31 @@ export function isMidtransCancelFailurePayload(payload) {
       (result.cancelled === false || result.unreachable === true)
   )
 }
+
+export const SETTLED_ORDER_PAYMENT_STATUSES = ['Paid', 'Verified', 'Not Required']
+export const INACTIVE_ORDER_STATUSES = ['Cancelled', 'Expired', 'Denied', 'Refunded']
+
+export function isOrderPaidState(order) {
+  if (!order) return false
+  return (
+    order.order_status === 'Confirmed' ||
+    SETTLED_ORDER_PAYMENT_STATUSES.includes(order.payment_status)
+  )
+}
+
+export function isOrderInactiveState(order) {
+  if (!order) return false
+  return (
+    INACTIVE_ORDER_STATUSES.includes(order.order_status) ||
+    INACTIVE_ORDER_STATUSES.includes(order.payment_status)
+  )
+}
+
+export function isOrderPendingPayment(order) {
+  if (!order) return false
+  return (
+    !isOrderInactiveState(order) &&
+    !isOrderPaidState(order) &&
+    Number(order.total || 0) > 0
+  )
+}

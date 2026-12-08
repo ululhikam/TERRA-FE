@@ -33,7 +33,7 @@ const router = useRouter()
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
 
-const eventId = computed(() => route.params.eventId || store.activeEvent?.id || 'evt-1')
+const eventId = computed(() => route.params.eventId || store.activeEvent?.id || '')
 const currentEvent = computed(
   () => store.events.find((e) => e.id === eventId.value) || store.activeEvent
 )
@@ -69,12 +69,26 @@ watch(
   { immediate: true }
 )
 
+let sharedAudioCtx = null
+
+function getSharedAudioContext() {
+  if (typeof window === 'undefined') return null
+  const AudioCtx = window.AudioContext || window.webkitAudioContext
+  if (!AudioCtx) return null
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    sharedAudioCtx = new AudioCtx()
+  }
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(() => {})
+  }
+  return sharedAudioCtx
+}
+
 function playScanTone(isSuccess) {
   if (!soundEnabled.value || typeof window === 'undefined') return
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext
-    if (!AudioCtx) return
-    const ctx = new AudioCtx()
+    const ctx = getSharedAudioContext()
+    if (!ctx) return
     const now = ctx.currentTime
 
     if (isSuccess) {
@@ -310,37 +324,46 @@ async function handleQrImageUpload(event) {
   }
 }
 
-async function processCode(code) {
-  const parsed = parseScannedQrPayload(code)
-  const res = await store.checkInTicket(parsed.raw || code, selectedStation.value, eventId.value)
-  const isOk = Boolean(res.success || res.ok)
-  lastResult.value = {
-    ...res,
-    success: isOk,
-    scannedCode: parsed.ticketCode || code,
-    station: selectedStation.value,
-    timestamp: new Date().toLocaleTimeString('id-ID', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    })
-  }
-  triggerReticleFlash(isOk)
-  playScanTone(isOk)
-  if (isOk) {
-    toast.success(`Check-in berhasil: ${res.participant?.full_name || res.ticket?.ticket_code}`)
-    if (activeHudPanel.value === 'manual') {
-      activeHudPanel.value = null
+const processingCheckIn = ref(false)
+
+async function processCode(code, mode = 'qr') {
+  if (processingCheckIn.value) return
+  processingCheckIn.value = true
+  try {
+    const parsed = parseScannedQrPayload(code)
+    const effectiveMode = parsed.isTerraQr ? 'qr' : mode
+    const res = await store.checkInTicket(parsed.raw || code, selectedStation.value, eventId.value, effectiveMode)
+    const isOk = Boolean(res.success || res.ok)
+    lastResult.value = {
+      ...res,
+      success: isOk,
+      scannedCode: parsed.ticketCode || code,
+      station: selectedStation.value,
+      timestamp: new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      })
     }
-  } else {
-    toast.error(res.message)
+    triggerReticleFlash(isOk)
+    playScanTone(isOk)
+    if (isOk) {
+      toast.success(`Check-in berhasil: ${res.participant?.full_name || res.ticket?.ticket_code}`)
+      if (activeHudPanel.value === 'manual') {
+        activeHudPanel.value = null
+      }
+    } else {
+      toast.error(res.message)
+    }
+    ticketInput.value = ''
+  } finally {
+    processingCheckIn.value = false
   }
-  ticketInput.value = ''
 }
 
 function handleManual() {
   if (!ticketInput.value.trim()) return
-  processCode(ticketInput.value.trim())
+  processCode(ticketInput.value.trim(), 'manual')
 }
 
 function exportCheckinsCsv() {
@@ -395,6 +418,10 @@ onBeforeUnmount(() => {
     document.body.style.overflow = ''
   }
   if (flashTimeout) clearTimeout(flashTimeout)
+  if (sharedAudioCtx && sharedAudioCtx.state !== 'closed') {
+    sharedAudioCtx.close().catch(() => {})
+    sharedAudioCtx = null
+  }
   stopScanner()
   exitNativeFullscreen()
 })

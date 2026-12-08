@@ -4,7 +4,7 @@ import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
 import api from '@/services/api'
-import { formatCurrency, formatDateTime } from '@/utils/formatters'
+import { formatRupiah as formatCurrency, formatDateTime } from '@/utils/formatters'
 import { Plus, Pencil, Trash2, Search, CheckCircle2, XCircle, RotateCcw, FileText, X } from 'lucide-vue-next'
 
 const store = useEventWorkspaceStore()

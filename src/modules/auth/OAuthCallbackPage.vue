@@ -22,8 +22,15 @@ onMounted(async () => {
     return
   }
 
-  const token = route.query.token ? String(route.query.token) : ''
-  const nextPath = sanitizeRedirectPath(route.query.next, '/my-tickets')
+  const hashToken =
+    typeof window !== 'undefined' && window.location.hash
+      ? new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token') || ''
+      : ''
+  const token = hashToken || (route.query.token ? String(route.query.token) : '')
+  const nextPath = sanitizeRedirectPath(route.query.next, '')
+  if (typeof window !== 'undefined' && (window.location.hash || route.query.token)) {
+    window.history.replaceState(null, '', '/auth/callback')
+  }
 
   if (!token) {
     status.value = 'error'
@@ -35,13 +42,14 @@ onMounted(async () => {
     const user = await authStore.loginWithToken(token)
     toast.success(`Selamat datang, ${user.full_name}!`)
     if (user.role === 'organizer') {
-      const target = authStore.hasActiveSubscription
-        ? (nextPath === '/dashboard/billing' ? '/dashboard' : nextPath)
-        : '/dashboard/billing'
+      const orgTarget = nextPath && nextPath.startsWith('/dashboard') && nextPath !== '/dashboard/billing'
+        ? nextPath
+        : '/dashboard'
+      const target = authStore.hasActiveSubscription ? orgTarget : '/dashboard/billing'
       router.replace(target)
       return
     }
-    router.replace(nextPath)
+    router.replace(nextPath || '/my-tickets')
   } catch (err) {
     status.value = 'error'
     errorMsg.value = err?.message || 'Gagal menyelesaikan autentikasi Google.'

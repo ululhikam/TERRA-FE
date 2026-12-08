@@ -5,7 +5,7 @@ import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
 import { downloadTicketQrPng, generateTicketQrPayload } from '@/utils/qrCode'
-import { openMidtransSnap } from '@/utils/midtrans'
+import { openMidtransSnap, isOrderPendingPayment } from '@/utils/midtrans'
 import QrCodeCanvas from '@/components/common/QrCodeCanvas.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { Download, Maximize2, Copy, X, FileText, CreditCard, RefreshCw, ArrowRight } from 'lucide-vue-next'
@@ -18,13 +18,7 @@ const syncingOrderId = ref('')
 const cancellingOrderId = ref('')
 
 const pendingPaidOrders = computed(() =>
-  (store.myOrders || []).filter(
-    (o) =>
-      o.order_status !== 'Cancelled' &&
-      o.order_status !== 'Confirmed' &&
-      !['Paid', 'Verified', 'Not Required'].includes(o.payment_status) &&
-      Number(o.total || 0) > 0
-  )
+  (store.myOrders || []).filter((o) => isOrderPendingPayment(o))
 )
 
 function isTicketActive(status) {

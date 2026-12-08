@@ -391,7 +391,7 @@ onBeforeUnmount(() => {
         >
           <div class="relative md:col-span-7 aspect-[16/10] bg-black border-b md:border-b-0 md:border-r border-black overflow-hidden">
             <img
-              :src="featuredEvent.poster_url"
+              :src="featuredEvent.banner_url || featuredEvent.poster_url"
               :alt="featuredEvent.title"
               class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
             />
@@ -444,7 +444,7 @@ onBeforeUnmount(() => {
           >
             <div class="relative aspect-[16/10] bg-black border-b border-black overflow-hidden">
               <img
-                :src="evt.poster_url"
+                :src="evt.banner_url || evt.poster_url"
                 :alt="evt.title"
                 class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
               />

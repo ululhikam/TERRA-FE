@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
-import { openMidtransSnap } from '@/utils/midtrans'
+import { openMidtransSnap, isOrderPendingPayment } from '@/utils/midtrans'
 import QrCodeCanvas from '@/components/common/QrCodeCanvas.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import {
@@ -88,13 +88,7 @@ let profilePollTimer = null
 let profilePollTicks = 0
 
 const pendingMidtransOrders = computed(() =>
-  (workspace.myOrders || []).filter(
-    (o) =>
-      o.order_status !== 'Cancelled' &&
-      o.order_status !== 'Confirmed' &&
-      !['Paid', 'Verified', 'Not Required'].includes(o.payment_status) &&
-      Number(o.total || 0) > 0
-  )
+  (workspace.myOrders || []).filter((o) => isOrderPendingPayment(o))
 )
 
 async function syncPendingMidtransOrders() {
@@ -501,7 +495,7 @@ async function handleLogout() {
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             <button
-              v-if="ord.order_status === 'Pending' && Number(ord.total || 0) > 0"
+              v-if="isOrderPendingPayment(ord)"
               type="button"
               @click="handlePayOrder(ord)"
               :disabled="payingOrderId === ord.id"
@@ -511,7 +505,7 @@ async function handleLogout() {
               <span>{{ payingOrderId === ord.id ? 'Membuka...' : 'Bayar Sekarang' }}</span>
             </button>
             <button
-              v-if="ord.order_status === 'Pending' && Number(ord.total || 0) > 0"
+              v-if="isOrderPendingPayment(ord)"
               type="button"
               @click="handlePayOrder(ord, { forceNew: true })"
               :disabled="payingOrderId === ord.id"
@@ -521,7 +515,7 @@ async function handleLogout() {
               <span>Ganti Metode</span>
             </button>
             <button
-              v-if="ord.order_status === 'Pending' && Number(ord.total || 0) > 0"
+              v-if="isOrderPendingPayment(ord)"
               type="button"
               @click="handleSyncOrder(ord.id)"
               :disabled="syncingOrderId === ord.id"
@@ -531,7 +525,7 @@ async function handleLogout() {
               <span>{{ syncingOrderId === ord.id ? 'Cek...' : 'Cek Status' }}</span>
             </button>
             <button
-              v-if="ord.order_status !== 'Cancelled'"
+              v-if="isOrderPendingPayment(ord)"
               type="button"
               @click="handleCancelOrder(ord.id)"
               :disabled="cancellingOrderId === ord.id"

@@ -28,7 +28,7 @@ const savingParticipant = ref(false)
 const togglingId = ref('')
 const confirmingId = ref('')
 
-const eventId = computed(() => route.params.eventId || store.activeEvent?.id || 'evt-1')
+const eventId = computed(() => route.params.eventId || store.activeEvent?.id || '')
 const event = computed(() => store.events.find((e) => e.id === eventId.value) || store.activeEvent)
 
 async function ensureParticipantsLoaded(id) {

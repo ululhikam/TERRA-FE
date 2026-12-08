@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
-import { formatCurrency, sanitizeCsvCell } from '@/utils/formatters'
+import { formatRupiah as formatCurrency, sanitizeCsvCell } from '@/utils/formatters'
 import { Download, Plus, X, Pencil, Trash2 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -12,7 +12,7 @@ const store = useEventWorkspaceStore()
 const toast = useToastStore()
 const confirmStore = useConfirmStore()
 
-const eventId = computed(() => route.params.eventId || store.activeEvent?.id || 'evt-1')
+const eventId = computed(() => route.params.eventId || store.activeEvent?.id || '')
 const paidTickets = computed(() => store.getPaidTicketBreakdown(eventId.value))
 const ticketSalesRevenue = computed(() => store.getPaidTicketRevenue(eventId.value))
 const eventIncomes = computed(() =>

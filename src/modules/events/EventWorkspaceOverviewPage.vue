@@ -97,7 +97,7 @@ const readinessPct = computed(() => {
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div class="flex items-start sm:items-center gap-5">
           <div class="h-20 w-20 rounded-xl overflow-hidden border border-black bg-black shrink-0">
-            <img :src="event.poster_url" :alt="event.title" class="h-full w-full object-cover" />
+            <img :src="event.poster_url || event.banner_url" :alt="event.title" class="h-full w-full object-cover" />
           </div>
           <div class="space-y-1 flex-1 min-w-0">
             <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-black font-sans leading-tight max-w-md break-words">

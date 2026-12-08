@@ -191,9 +191,14 @@ const router = createRouter({
   }
 })
 
+let dashboardUserSynced = false
+
 router.beforeEach(async (to) => {
   const authStore = useAuthStore()
 
+  if (!authStore.isAuthenticated) {
+    dashboardUserSynced = false
+  }
   // 1. Check authentication
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     const loginRoute = to.meta.loginRoute || 'login'
@@ -211,7 +216,8 @@ router.beforeEach(async (to) => {
 
   // 2b. Enforce Organizer monthly subscription lock across Studio routes (Pricing & Langganan stays accessible)
   if (to.path.startsWith('/dashboard') && authStore.isOrganizer) {
-    if (!authStore.user?.subscription) {
+    if (!dashboardUserSynced || !authStore.user?.subscription) {
+      dashboardUserSynced = true
       await authStore.fetchCurrentUser().catch(() => {})
     }
     if (to.name === 'event-billing') {

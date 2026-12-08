@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
-import { formatCurrency, formatDateTime, safeHttpUrl, sanitizeCsvCell } from '@/utils/formatters'
+import { formatRupiah as formatCurrency, formatDateTime, safeHttpUrl, sanitizeCsvCell } from '@/utils/formatters'
 import { CheckCircle2, XCircle, Sliders, Tag, Layers, Receipt, Percent, Plus, Pencil, Trash2, X, Search, Download, BarChart3 } from 'lucide-vue-next'
 
 const store = useEventWorkspaceStore()

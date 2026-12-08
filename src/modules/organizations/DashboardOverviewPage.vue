@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useAuthStore } from '@/stores/auth'
-import { formatDate, formatCurrency } from '@/utils/formatters'
+import { formatDate, formatRupiah as formatCurrency } from '@/utils/formatters'
 import { ArrowRight, CalendarDays, ExternalLink, Plus } from 'lucide-vue-next'
 
 const store = useEventWorkspaceStore()
@@ -102,7 +102,7 @@ const totalEstimatedRevenue = computed(() =>
         >
           <div class="flex items-center gap-3.5 sm:gap-4 w-full min-w-0">
             <div class="h-16 w-20 sm:w-24 rounded-lg overflow-hidden border border-black shrink-0 bg-stone-100 flex items-center justify-center">
-              <img v-if="evt.poster_url" :src="evt.poster_url" :alt="evt.title" class="h-full w-full object-cover" />
+              <img v-if="evt.banner_url || evt.poster_url" :src="evt.banner_url || evt.poster_url" :alt="evt.title" class="h-full w-full object-cover" />
               <CalendarDays v-else class="h-5 w-5 text-slate-400" />
             </div>
             <div class="space-y-1 flex-1 min-w-0">

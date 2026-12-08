@@ -21,7 +21,7 @@ const authStore = useAuthStore()
 const store = useEventWorkspaceStore()
 const toast = useToastStore()
 
-const eventId = computed(() => route.params.eventId || store.activeEvent?.id || 'evt-1')
+const eventId = computed(() => route.params.eventId || store.activeEvent?.id || '')
 const event = computed(() => store.events.find((e) => e.id === eventId.value) || store.activeEvent)
 
 const catalog = ref({ plans: [], bundles: [], promos: [], admin_whatsapp: '6287897192601', manual_payment_instructions: {} })

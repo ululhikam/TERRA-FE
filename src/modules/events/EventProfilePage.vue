@@ -546,7 +546,7 @@ async function handleDeleteEvent() {
       <div class="flex flex-wrap justify-between items-center gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <RouterLink
-            to="/dashboard/events/new"
+            to="/dashboard/events/create"
             class="inline-flex items-center gap-1.5 rounded-full border border-black bg-[#72a5e4] px-4 py-2 text-xs font-bold text-black hover:bg-[#5c93d9] transition-colors"
           >
             <Plus class="h-3.5 w-3.5" /> Buat Acara Baru

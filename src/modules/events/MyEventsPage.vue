@@ -92,7 +92,7 @@ async function removeEvent(evt) {
       >
         <div class="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0 w-full">
           <div class="relative h-36 w-full sm:h-20 sm:w-32 rounded-xl overflow-hidden border border-black shrink-0 bg-black">
-            <img :src="evt.poster_url" :alt="evt.title" class="h-full w-full object-cover" />
+            <img :src="evt.banner_url || evt.poster_url" :alt="evt.title" class="h-full w-full object-cover" />
             <span class="absolute bottom-1.5 left-1.5 text-[8px] font-bold uppercase tracking-widest bg-black text-white px-1.5 py-0.2 rounded-xs">
               {{ evt.location_type || 'OFFLINE' }}
             </span>

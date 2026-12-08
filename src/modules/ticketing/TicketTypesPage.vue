@@ -4,7 +4,7 @@ import { useRoute, RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
-import { formatCurrency } from '@/utils/formatters'
+import { formatRupiah as formatCurrency } from '@/utils/formatters'
 import { Power, X, Pencil, Trash2, ExternalLink, Globe } from 'lucide-vue-next'
 
 const route = useRoute()

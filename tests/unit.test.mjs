@@ -7,11 +7,14 @@ import {
   formatDate,
   formatDateTime,
   formatCurrency,
+  formatRupiah,
   slugify,
   formatCsvPhone,
   buildCleanCsv,
   resolveLineupMeta,
-  buildEventSearchRecommendations
+  buildEventSearchRecommendations,
+  getEventMediaCandidates,
+  resolveEventMedia
 } from '../src/utils/formatters.js'
 import { useToastStore } from '../src/stores/toast.js'
 import { useConfirmStore } from '../src/stores/confirm.js'
@@ -69,20 +72,25 @@ describe('MODULE_CATALOG validation', () => {
 })
 
 describe('formatters utilities', () => {
-  it('formats dates safely and handles empty input', () => {
+  it('formats dates safely and handles empty or invalid input', () => {
     assert.equal(formatDate(''), '-')
     assert.equal(formatDate(null), '-')
+    assert.equal(formatDate('not-a-valid-date'), '-')
     assert.ok(formatDate('2026-08-29T10:00:00Z').includes('2026'))
 
     assert.equal(formatDateTime(''), '-')
+    assert.equal(formatDateTime('invalid-date'), '-')
     assert.ok(formatDateTime('2026-08-29T10:00:00Z').includes('2026'))
   })
 
-  it('formats IDR currency and gratis zero values', () => {
+  it('formats IDR currency, formatRupiah zero as Rp 0, and gratis zero values', () => {
     assert.equal(formatCurrency(0), 'Gratis')
     assert.equal(formatCurrency(null), 'Gratis')
     const formatted = formatCurrency(50000)
     assert.ok(formatted.includes('50.000'))
+    assert.ok(formatRupiah(0).includes('0'))
+    assert.ok(!formatRupiah(0).includes('Gratis'))
+    assert.ok(formatRupiah(null).includes('0'))
   })
 
   it('slugifies titles cleanly', () => {
@@ -364,5 +372,55 @@ describe('Lineup category resolver & dynamic search recommendations', () => {
     assert.ok(rec.locations.includes('Yogyakarta'))
     assert.ok(rec.locations.includes('Online'))
     assert.ok(rec.placeholder.includes('Soundscape Jogja 2026'))
+  })
+})
+
+describe('Orientation-aware event media helpers', () => {
+  it('prefers banner_url for horizontal cards and poster_url for vertical cards with fallback & deduplication', () => {
+    const fullEvent = {
+      poster_url: 'https://cdn.example.com/poster-vertical.jpg',
+      banner_url: 'https://cdn.example.com/banner-horizontal.jpg'
+    }
+    assert.deepEqual(getEventMediaCandidates(fullEvent, 'horizontal'), [
+      'https://cdn.example.com/banner-horizontal.jpg',
+      'https://cdn.example.com/poster-vertical.jpg'
+    ])
+    assert.equal(
+      resolveEventMedia(fullEvent, 'horizontal'),
+      'https://cdn.example.com/banner-horizontal.jpg'
+    )
+
+    assert.deepEqual(getEventMediaCandidates(fullEvent, 'vertical'), [
+      'https://cdn.example.com/poster-vertical.jpg',
+      'https://cdn.example.com/banner-horizontal.jpg'
+    ])
+    assert.equal(
+      resolveEventMedia(fullEvent, 'vertical'),
+      'https://cdn.example.com/poster-vertical.jpg'
+    )
+
+    // Fallbacks when primary orientation asset is missing or whitespace
+    assert.equal(
+      resolveEventMedia({ poster_url: 'https://cdn.example.com/poster.jpg', banner_url: '   ' }, 'horizontal'),
+      'https://cdn.example.com/poster.jpg'
+    )
+    assert.equal(
+      resolveEventMedia({ poster_url: '', banner_url: 'https://cdn.example.com/banner.jpg' }, 'vertical'),
+      'https://cdn.example.com/banner.jpg'
+    )
+
+    // Deduplicates identical URLs
+    assert.deepEqual(
+      getEventMediaCandidates(
+        { poster_url: 'https://cdn.example.com/same.jpg', banner_url: 'https://cdn.example.com/same.jpg' },
+        'horizontal'
+      ),
+      ['https://cdn.example.com/same.jpg']
+    )
+
+    // Handles null/empty event with fallback
+    assert.deepEqual(getEventMediaCandidates(null, 'horizontal'), [])
+    assert.equal(resolveEventMedia({}, 'horizontal', 'https://cdn.example.com/fallback.jpg'), 'https://cdn.example.com/fallback.jpg')
+    assert.equal(resolveEventMedia(null, 'vertical'), '')
   })
 })

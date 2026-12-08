@@ -156,7 +156,7 @@ watch(
         >
           <div class="aspect-video bg-black overflow-hidden border-b border-black">
             <img
-              :src="evt.poster_url"
+              :src="evt.banner_url || evt.poster_url"
               :alt="evt.title"
               class="w-full h-full object-cover group-hover:scale-102 transition-transform duration-300"
             />

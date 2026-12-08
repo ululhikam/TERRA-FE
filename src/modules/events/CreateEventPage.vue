@@ -32,8 +32,9 @@ const locationType = ref('offline')
 const locationName = ref('')
 const address = ref('')
 const onlineUrl = ref('')
-const startAt = ref('2026-12-28T09:00')
-const endAt = ref('2026-12-28T17:00')
+const tomorrowDateStr = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+const startAt = ref(`${tomorrowDateStr}T09:00`)
+const endAt = ref(`${tomorrowDateStr}T17:00`)
 const capacity = ref(100)
 const description = ref('')
 const posterUrl = ref('')
@@ -105,16 +106,17 @@ async function handleCreate() {
   creating.value = true
   try {
     const org = store.organizations.find(o => o.id === organizationId.value) || store.organizations[0]
+    const defaultVenue = locationType.value === 'online' ? 'Online' : ''
     const evt = await store.createEvent({
       organization_id: organizationId.value,
-      organization_name: org?.name || 'Nusantara Tech Community',
+      organization_name: org?.name || 'Organizer TERRA',
       title: title.value,
       slug: slugify(title.value) + '-' + Math.floor(100 + Math.random() * 900),
       category: category.value,
       location_type: locationType.value,
-      venue_name: locationName.value || 'Jakarta Convention Center (Hall B)',
-      location_name: locationName.value || 'Jakarta Convention Center (Hall B)',
-      address: address.value || 'Jl. Gatot Subroto No.1, Jakarta Pusat',
+      venue_name: locationName.value.trim() || defaultVenue,
+      location_name: locationName.value.trim() || defaultVenue,
+      address: address.value.trim() || (locationType.value === 'online' ? 'Online' : ''),
       online_url: onlineUrl.value || undefined,
       start_date: startAt.value,
       end_date: endAt.value,
@@ -130,19 +132,29 @@ async function handleCreate() {
     })
 
     if (evt?.id) {
-      await store.addTicketType(evt.id, {
-        name: ticketName.value.trim() || (ticketMode.value === 'paid' ? 'Regular Pass' : 'Free Pass'),
-        description:
-          ticketMode.value === 'paid'
-            ? 'Tiket berbayar resmi dengan pembayaran otomatis Midtrans (QRIS, VA, E-Wallet, Kartu).'
-            : 'Tiket registrasi peserta gratis dengan e-ticket QR instan.',
-        price: ticketMode.value === 'paid' ? Math.max(1000, Number(ticketPrice.value || 50000)) : 0,
-        quantity: Math.max(1, Number(ticketQuantity.value || capacity.value || 100)),
-        status: 'On Sale'
-      }).catch(() => {})
+      let ticketCreated = false
+      try {
+        await store.addTicketType(evt.id, {
+          name: ticketName.value.trim() || (ticketMode.value === 'paid' ? 'Regular Pass' : 'Free Pass'),
+          description:
+            ticketMode.value === 'paid'
+              ? 'Tiket berbayar resmi dengan pembayaran otomatis Midtrans (QRIS, VA, E-Wallet, Kartu).'
+              : 'Tiket registrasi peserta gratis dengan e-ticket QR instan.',
+          price: ticketMode.value === 'paid' ? Math.max(1000, Number(ticketPrice.value || 50000)) : 0,
+          quantity: Math.max(1, Number(ticketQuantity.value || capacity.value || 100)),
+          status: 'On Sale'
+        })
+        ticketCreated = true
+      } catch (tktErr) {
+        toast.error(
+          tktErr?.message
+            ? `Event dibuat sebagai Draft, namun gagal membuat tiket awal: ${tktErr.message}`
+            : 'Event dibuat sebagai Draft, namun gagal membuat tiket awal.'
+        )
+      }
 
       let publishedDirectly = false
-      if (publishImmediately.value) {
+      if (ticketCreated && publishImmediately.value) {
         try {
           await store.publishEvent(evt.id)
           publishedDirectly = true
@@ -156,7 +168,7 @@ async function handleCreate() {
       }
       if (publishedDirectly) {
         toast.success('Event & tiket berhasil dibuat dan langsung dipublikasikan ke Marketplace!')
-      } else if (!publishImmediately.value) {
+      } else if (ticketCreated && !publishImmediately.value) {
         toast.success('Event & tiket berhasil dibuat sebagai Draft.')
       }
       router.push(`/dashboard/events/${evt.id}/tickets`)

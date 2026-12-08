@@ -1,8 +1,8 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Ticket } from 'lucide-vue-next'
-import { formatDate, formatCurrency } from '@/utils/formatters'
+import { formatDate, formatCurrency, getEventMediaCandidates } from '@/utils/formatters'
 
 const props = defineProps({
   event: {
@@ -16,15 +16,29 @@ const props = defineProps({
   searchQuery: {
     type: String,
     default: ''
+  },
+  orientation: {
+    type: String,
+    default: 'horizontal'
   }
 })
 
-const imgErrored = ref(false)
+const candidateIdx = ref(0)
 
-const imageSrc = computed(() => {
-  if (imgErrored.value) return ''
-  return props.event?.poster_url || props.event?.banner_url || ''
-})
+const imageCandidates = computed(() => getEventMediaCandidates(props.event, props.orientation))
+
+const imageSrc = computed(() => imageCandidates.value[candidateIdx.value] || '')
+
+watch(
+  () => [props.event?.id, props.event?.banner_url, props.event?.poster_url, props.orientation],
+  () => {
+    candidateIdx.value = 0
+  }
+)
+
+function handleImageError() {
+  candidateIdx.value += 1
+}
 
 const priceDisplay = computed(() => {
   const types = props.event?.ticket_types || []
@@ -90,7 +104,7 @@ const matchedSpeaker = computed(() => {
         :src="imageSrc"
         :alt="event.title"
         loading="lazy"
-        @error="imgErrored = true"
+        @error="handleImageError"
         class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
       />
 

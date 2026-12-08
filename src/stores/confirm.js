@@ -26,7 +26,16 @@ export const useConfirmStore = defineStore('confirm', () => {
     inputError.value = ''
   }
 
+  function settlePending(fallbackValue) {
+    if (resolver) {
+      const done = resolver
+      resolver = null
+      done(fallbackValue)
+    }
+  }
+
   function open(options = {}) {
+    settlePending(mode.value === 'prompt' ? null : false)
     if (typeof options === 'string') {
       options = { message: options }
     }
@@ -45,6 +54,7 @@ export const useConfirmStore = defineStore('confirm', () => {
   }
 
   function prompt(options = {}) {
+    settlePending(mode.value === 'prompt' ? null : false)
     if (typeof options === 'string') {
       options = { message: options }
     }

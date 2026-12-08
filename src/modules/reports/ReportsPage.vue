@@ -3,7 +3,7 @@ import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
-import { formatCurrency, sanitizeCsvCell } from '@/utils/formatters'
+import { formatRupiah as formatCurrency, sanitizeCsvCell } from '@/utils/formatters'
 import { Download } from 'lucide-vue-next'
 
 const route = useRoute()

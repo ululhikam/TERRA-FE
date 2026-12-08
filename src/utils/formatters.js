@@ -1,6 +1,7 @@
 export function formatDate(dateStr, options = {}) {
   if (!dateStr) return '-'
   const date = new Date(dateStr)
+  if (Number.isNaN(date.getTime())) return '-'
   return new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'short',
@@ -12,6 +13,7 @@ export function formatDate(dateStr, options = {}) {
 export function formatDateTime(dateStr) {
   if (!dateStr) return '-'
   const date = new Date(dateStr)
+  if (Number.isNaN(date.getTime())) return '-'
   return new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'short',
@@ -28,6 +30,16 @@ export function formatCurrency(amount, currency = 'IDR') {
     currency,
     maximumFractionDigits: 0
   }).format(amount)
+}
+
+export function formatRupiah(amount, currency = 'IDR') {
+  const num = Number(amount)
+  const safe = Number.isFinite(num) ? num : 0
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 0
+  }).format(safe)
 }
 
 export function slugify(text) {
@@ -181,4 +193,25 @@ export function buildEventSearchRecommendations(events = []) {
     placeholder,
     locations: Array.from(locationSet)
   }
+}
+
+export function getEventMediaCandidates(event, orientation = 'horizontal') {
+  if (!event) return []
+  const raw =
+    orientation === 'vertical'
+      ? [event.poster_url, event.banner_url]
+      : [event.banner_url, event.poster_url]
+  const seen = new Set()
+  const candidates = []
+  for (const url of raw) {
+    const clean = typeof url === 'string' ? url.trim() : ''
+    if (!clean || seen.has(clean)) continue
+    seen.add(clean)
+    candidates.push(clean)
+  }
+  return candidates
+}
+
+export function resolveEventMedia(event, orientation = 'horizontal', fallback = '') {
+  return getEventMediaCandidates(event, orientation)[0] || fallback
 }

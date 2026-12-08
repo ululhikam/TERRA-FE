@@ -12,7 +12,7 @@ const store = useEventWorkspaceStore()
 const toast = useToastStore()
 const confirmStore = useConfirmStore()
 
-const eventId = computed(() => route.params.eventId || store.activeEvent?.id || 'evt-1')
+const eventId = computed(() => route.params.eventId || store.activeEvent?.id || '')
 
 const tabConfig = [
   { key: 'vendors', moduleKey: 'vendors', label: 'Vendor & Mitra Layanan' },

@@ -101,13 +101,22 @@ const activeTicket = computed(() => {
 })
 
 const minQty = computed(() => Math.max(1, Number(activeTicket.value?.min_per_order || 1)))
-const maxQty = computed(() => {
-  const remaining = Math.max(
-    1,
-    Number(activeTicket.value?.quantity || 100) - Number(activeTicket.value?.sold_quantity || 0)
+const remainingQuota = computed(() => {
+  if (!activeTicket.value) return 0
+  return Math.max(
+    0,
+    Number(activeTicket.value?.quantity ?? 0) - Number(activeTicket.value?.sold_quantity ?? 0)
   )
+})
+const isSoldOut = computed(() => {
+  if (!activeTicket.value) return true
+  if (activeTicket.value.status && activeTicket.value.status !== 'On Sale') return true
+  return remainingQuota.value <= 0
+})
+const maxQty = computed(() => {
+  if (isSoldOut.value) return minQty.value
   const limit = Number(activeTicket.value?.max_per_order || 5)
-  return Math.max(minQty.value, Math.min(limit, remaining))
+  return Math.max(minQty.value, Math.min(limit, remainingQuota.value))
 })
 
 const selectedSubtotal = computed(() => {
@@ -186,10 +195,6 @@ function proceedCheckout() {
   })
 }
 
-function scrollToTicketBox() {
-  document.getElementById('ticket-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
 async function shareEvent() {
   try {
     await navigator.clipboard.writeText(window.location.href)
@@ -206,27 +211,29 @@ async function shareEvent() {
     <p class="text-xs font-semibold text-slate-600">Memuat detail event...</p>
   </div>
 
-  <div v-else-if="event" class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 pb-24 lg:py-10 space-y-6">
+  <div v-else-if="event" class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-6 pb-28 lg:py-10 space-y-6">
     <!-- Top Breadcrumb & Quick Actions -->
-    <div class="flex items-center justify-between gap-3">
-      <RouterLink to="/events" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-black transition-colors">
-        <ArrowLeft class="h-3.5 w-3.5" /> Kembali ke Katalog Acara
+    <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      <RouterLink to="/events" class="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 text-xs font-semibold text-slate-600 hover:text-black transition-colors">
+        <ArrowLeft class="h-3.5 w-3.5 shrink-0" />
+        <span class="sm:hidden">Kembali</span>
+        <span class="hidden sm:inline">Kembali ke Katalog Acara</span>
       </RouterLink>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button
           type="button"
           @click="shareEvent"
-          class="rounded-full border border-black/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:border-black cursor-pointer transition-colors"
+          class="inline-flex items-center justify-center whitespace-nowrap shrink-0 rounded-full border border-black/30 bg-white px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-black hover:border-black cursor-pointer transition-colors"
         >
           Bagikan Tautan
         </button>
         <button
           type="button"
           @click="showReportModal = true"
-          class="inline-flex items-center gap-1 rounded-full border border-black/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 hover:border-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+          class="inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-black/30 bg-white px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-rose-700 hover:border-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
         >
-          <Flag class="h-3 w-3" />
+          <Flag class="h-3 w-3 shrink-0" />
           Laporkan
         </button>
       </div>
@@ -486,15 +493,17 @@ async function shareEvent() {
       </div>
 
       <!-- Right Column (4 Cols): Organizer Box + Sticky Admission Ticket Stub -->
-      <div class="lg:col-span-4 space-y-4 sticky top-22">
+      <div class="lg:col-span-4 space-y-4 lg:sticky lg:top-22">
         <!-- Diselenggarakan Oleh Card -->
-        <RouterLink
-          :to="`/organizers/${event.organization?.slug || 'nusantara-tech'}`"
-          class="rounded-2xl border border-black bg-white p-4 flex items-center gap-3.5 hover:bg-slate-50 transition-colors block"
+        <component
+          :is="event.organization?.slug ? RouterLink : 'div'"
+          v-bind="event.organization?.slug ? { to: `/organizers/${event.organization.slug}` } : {}"
+          class="rounded-2xl border border-black bg-white p-4 flex items-center gap-3.5 transition-colors block"
+          :class="event.organization?.slug ? 'hover:bg-slate-50' : ''"
         >
           <img
             :src="event.organization?.logo_url || 'https://images.unsplash.com/photo-1560179707-f14e90ef3623?w=200&q=80'"
-            :alt="event.organization?.name"
+            :alt="event.organization?.name || event.organization_name || 'Organizer'"
             class="h-11 w-11 rounded-xl border border-black object-cover shrink-0 bg-white"
           />
           <div class="space-y-0.5 min-w-0">
@@ -502,11 +511,11 @@ async function shareEvent() {
               Diselenggarakan oleh
             </span>
             <p class="text-xs font-bold text-black truncate">
-              {{ event.organization?.name || event.organization_name || 'Nusantara Tech Community' }}
+              {{ event.organization?.name || event.organization_name || 'Penyelenggara Terverifikasi' }}
             </p>
-            <span class="text-[11px] font-semibold text-slate-700 underline underline-offset-2 block">Lihat profil organizer</span>
+            <span v-if="event.organization?.slug" class="text-[11px] font-semibold text-slate-700 underline underline-offset-2 block">Lihat profil organizer</span>
           </div>
-        </RouterLink>
+        </component>
 
         <!-- Admission Ticket Stub -->
         <div id="ticket-box" class="scroll-mt-20 rounded-2xl border-2 border-black bg-white shadow-[4px_4px_0px_#000] overflow-hidden">
@@ -575,9 +584,10 @@ async function shareEvent() {
 
             <button
               @click="proceedCheckout"
-              class="shimmer-sheen luxury-pill w-full rounded-full bg-black py-3 text-xs font-bold text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              :disabled="isSoldOut"
+              class="shimmer-sheen luxury-pill w-full rounded-full bg-black py-3 text-xs font-bold text-white hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Lanjut ke Checkout
+              {{ isSoldOut ? 'Tiket Habis / Tidak Tersedia' : 'Lanjut ke Checkout' }}
             </button>
           </div>
         </div>
@@ -587,7 +597,7 @@ async function shareEvent() {
     <!-- Mobile Sticky Bottom Ticket Action Bar (Thumb-Ergonomic with Tier Switcher) -->
     <div
       v-if="activeTicket"
-      class="lg:hidden fixed bottom-3 inset-x-3 z-40 rounded-2xl border-2 border-black bg-white/96 backdrop-blur-md p-3 shadow-[4px_4px_0px_#000] flex items-center justify-between gap-2.5"
+      class="lg:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] inset-x-3 z-40 rounded-2xl border-2 border-black bg-white/96 backdrop-blur-md p-3 shadow-[4px_4px_0px_#000] flex items-center justify-between gap-2.5"
     >
       <div class="min-w-0 flex-1">
         <div v-if="ticketTypes.length > 1" class="relative">
@@ -614,7 +624,7 @@ async function shareEvent() {
             @click="decrementQty"
             type="button"
             aria-label="Kurangi jumlah tiket"
-            class="h-8 w-8 rounded-full flex items-center justify-center active:bg-[#72a5e4] active:scale-90 transition-all"
+            class="h-7 w-7 sm:h-8 sm:w-8 rounded-full flex items-center justify-center active:bg-[#72a5e4] active:scale-90 transition-all"
           >
             –
           </button>
@@ -623,17 +633,18 @@ async function shareEvent() {
             @click="incrementQty"
             type="button"
             aria-label="Tambah jumlah tiket"
-            class="h-8 w-8 rounded-full flex items-center justify-center active:bg-[#72a5e4] active:scale-90 transition-all"
+            class="h-7 w-7 sm:h-8 sm:w-8 rounded-full flex items-center justify-center active:bg-[#72a5e4] active:scale-90 transition-all"
           >
             +
           </button>
         </div>
         <button
           @click="proceedCheckout"
+          :disabled="isSoldOut"
           type="button"
-          class="shimmer-sheen luxury-pill rounded-full border border-black bg-[#72a5e4] px-4 py-2.5 text-xs font-black text-black shadow-[2px_2px_0px_#000] cursor-pointer"
+          class="shimmer-sheen luxury-pill whitespace-nowrap shrink-0 rounded-full border border-black bg-[#72a5e4] px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs font-black text-black shadow-[2px_2px_0px_#000] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          Beli &rarr;
+          {{ isSoldOut ? 'Habis' : 'Beli →' }}
         </button>
       </div>
     </div>
@@ -688,27 +699,6 @@ async function shareEvent() {
             </button>
           </div>
         </form>
-      </div>
-    </div>
-
-    <!-- Sticky Mobile Bottom Ticket CTA -->
-    <div class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t-2 border-black bg-[#fafaf9]/95 backdrop-blur-md px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
-      <div class="mx-auto max-w-6xl flex items-center justify-between gap-3">
-        <div class="min-w-0">
-          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 truncate">
-            {{ activeTicket?.name || 'Tiket Acara' }}
-          </p>
-          <p class="font-mono text-base font-black text-black leading-tight">
-            {{ selectedSubtotal > 0 ? formatCurrency(selectedSubtotal) : 'Gratis' }}
-          </p>
-        </div>
-        <button
-          type="button"
-          @click="scrollToTicketBox"
-          class="luxury-pill shrink-0 rounded-full border border-black bg-[#72a5e4] px-5 py-2.5 text-xs font-extrabold text-black shadow-[2px_2px_0_#000] cursor-pointer"
-        >
-          Pilih Tiket
-        </button>
       </div>
     </div>
   </div>

@@ -774,11 +774,12 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   }
 
   // ---------------- CHECK-IN VALIDATION ----------------
-  async function checkInTicket(codeOrQr, station = 'Gate A - Main Lobby', eventId = null) {
+  async function checkInTicket(codeOrQr, station = 'Gate A - Main Lobby', eventId = null, mode = 'qr') {
     try {
       const res = await api.post('/tickets/check-in', {
         code: codeOrQr,
         station,
+        mode,
         ...(eventId ? { event_id: eventId } : {})
       })
       const data = res?.data

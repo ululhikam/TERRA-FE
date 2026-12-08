@@ -1400,7 +1400,7 @@ const funEvents = computed(() => {
             </button>
           </div>
 
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             <!-- 3 Vertical 2:3 Poster Cards -->
             <RouterLink
               v-for="evt in screenPosters"
@@ -1415,51 +1415,51 @@ const funEvents = computed(() => {
                 class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
               <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
-              <div class="absolute inset-x-0 bottom-0 p-3.5 text-white space-y-1">
+              <div class="absolute inset-x-0 bottom-0 p-2.5 sm:p-3.5 text-white space-y-1">
                 <span class="inline-block rounded-md border border-black bg-[#72a5e4] px-2 py-0.5 text-[9px] font-black uppercase text-black">
                   {{ evt.category || 'Spotlight' }}
                 </span>
                 <h4 class="text-xs sm:text-sm font-extrabold leading-snug line-clamp-2">
                   {{ evt.title }}
                 </h4>
-                <div class="flex items-center justify-between text-[10px] text-slate-300 pt-0.5">
-                  <span>{{ formatDate(evt.start_at || evt.start_date) }}</span>
-                  <span class="font-mono font-bold text-[#72a5e4]">{{ getPriceDisplay(evt) }}</span>
+                <div class="flex items-center justify-between gap-1 text-[10px] text-slate-300 pt-0.5">
+                  <span class="truncate">{{ formatDate(evt.start_at || evt.start_date) }}</span>
+                  <span class="font-mono font-bold text-[#72a5e4] shrink-0">{{ getPriceDisplay(evt) }}</span>
                 </div>
               </div>
             </RouterLink>
 
             <!-- 4th Card: Angled Diagonal TERRA Showcase Card -->
-            <div class="relative aspect-[2/3] overflow-hidden rounded-2xl border-2 border-black bg-[#0f172a] p-5 text-white shadow-[4px_4px_0_#000] flex flex-col justify-between">
+            <div class="relative aspect-[2/3] overflow-hidden rounded-2xl border-2 border-black bg-[#0f172a] p-3 sm:p-5 text-white shadow-[4px_4px_0_#000] flex flex-col justify-between">
               <!-- Angled Cobalt Geometric Overlay Cut -->
               <div
                 class="pointer-events-none absolute inset-y-0 right-0 w-[86%] bg-[#16233b] border-l-2 border-[#72a5e4]"
                 style="clip-path: polygon(18% 0, 100% 0, 100% 100%, 0% 100%)"
               />
 
-              <div class="relative z-10 space-y-2.5 pt-2">
-                <span class="inline-block rounded-md border border-black bg-[#72a5e4] px-2 py-0.5 font-mono text-[10px] font-black uppercase text-black">
+              <div class="relative z-10 space-y-1.5 sm:space-y-2.5 sm:pt-2">
+                <span class="inline-block rounded-md border border-black bg-[#72a5e4] px-1.5 sm:px-2 py-0.5 font-mono text-[8px] sm:text-[10px] font-black uppercase text-black">
                   TERRA SCREEN
                 </span>
-                <h3 class="text-lg sm:text-xl font-black leading-tight text-white">
+                <h3 class="text-sm sm:text-xl font-black leading-tight text-white">
                   Temukan panggung berikutnya di TERRA.
                 </h3>
-                <p class="text-[11px] sm:text-xs text-slate-300 leading-relaxed">
+                <p class="text-[10px] sm:text-xs text-slate-300 leading-snug sm:leading-relaxed line-clamp-3 sm:line-clamp-none">
                   Jelajahi festival musik, konferensi teknologi, dan pertunjukan pilihan.
                 </p>
               </div>
 
-              <div class="relative z-10 space-y-4">
+              <div class="relative z-10 space-y-2 sm:space-y-4 pt-2">
                 <button
                   type="button"
                   @click="applyQuickFilter({ resetFirst: true, showAll: true })"
-                  class="luxury-pill w-full rounded-xl border border-black bg-[#72a5e4] py-2 text-xs font-black text-black shadow-[2px_2px_0_#000] hover:bg-white cursor-pointer"
+                  class="luxury-pill w-full rounded-xl border border-black bg-[#72a5e4] py-1.5 sm:py-2 text-[11px] sm:text-xs font-black text-black shadow-[2px_2px_0_#000] hover:bg-white cursor-pointer"
                 >
                   Lihat Jadwal
                 </button>
 
                 <!-- Custom Minimal Geometric Ticket SVG -->
-                <div class="flex justify-end">
+                <div class="hidden sm:flex justify-end">
                   <svg viewBox="0 0 92 48" class="h-10 w-auto" fill="none" aria-hidden="true">
                     <rect x="4" y="6" width="82" height="36" rx="7" fill="#72a5e4" stroke="#000000" stroke-width="2.5" />
                     <circle cx="4" cy="24" r="5" fill="#16233b" stroke="#000000" stroke-width="2" />

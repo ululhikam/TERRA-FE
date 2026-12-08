@@ -81,7 +81,7 @@ function notifySubscriptionRequired() {
 
 function hasModule(key) {
   if (!currentEvent.value) return false
-  return currentEvent.value.enabled_modules.includes(key)
+  return (currentEvent.value.enabled_modules || []).includes(key)
 }
 
 function hasPermission(perm) {
@@ -94,9 +94,12 @@ function toggleSidebarCollapse() {
   localStorage.setItem('terra_sidebar_collapsed', String(sidebarCollapsed.value))
 }
 
+let activeResizeCleanup = null
+
 function startSidebarResize(event) {
   if (event.button !== 0) return
   event.preventDefault()
+  if (activeResizeCleanup) activeResizeCleanup()
   isResizingSidebar.value = true
   const startX = event.clientX
   const startWidth = effectiveSidebarWidth.value
@@ -111,14 +114,20 @@ function startSidebarResize(event) {
     }
   }
 
-  function onUp() {
+  function cleanup() {
     isResizingSidebar.value = false
-    localStorage.setItem('terra_sidebar_width', String(sidebarWidth.value))
-    localStorage.setItem('terra_sidebar_collapsed', String(sidebarCollapsed.value))
     window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
+    activeResizeCleanup = null
   }
 
+  function onUp() {
+    localStorage.setItem('terra_sidebar_width', String(sidebarWidth.value))
+    localStorage.setItem('terra_sidebar_collapsed', String(sidebarCollapsed.value))
+    cleanup()
+  }
+
+  activeResizeCleanup = cleanup
   window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
 }
@@ -156,6 +165,7 @@ watch(() => route.fullPath, () => {
 })
 
 onBeforeUnmount(() => {
+  if (activeResizeCleanup) activeResizeCleanup()
   isResizingSidebar.value = false
 })
 
@@ -455,7 +465,7 @@ async function handleLogout() {
                   <span v-if="!sidebarCollapsed" class="truncate">Fitur &amp; Modul</span>
                 </div>
                 <span v-if="!sidebarCollapsed" class="font-mono text-[10px] font-semibold tabular-nums text-black shrink-0">
-                  {{ currentEvent.enabled_modules.length }}
+                  {{ (currentEvent.enabled_modules || []).length }}
                 </span>
               </RouterLink>
               <RouterLink
@@ -717,7 +727,7 @@ async function handleLogout() {
       <!-- User Profile, Mobile Quick QR Scanner Shortcut & Logout -->
       <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
         <RouterLink
-          v-if="isEventWorkspace && currentEvent && hasModule('check_in')"
+          v-if="isEventWorkspace && currentEvent && hasModule('check_in') && hasPermission('Manage Check-in')"
           :to="`/dashboard/events/${currentEvent.id}/check-in`"
           class="lg:hidden inline-flex items-center gap-1 rounded-full border border-black bg-[#72a5e4] px-3 py-1 text-[11px] font-bold text-black hover:bg-[#5c93d9] transition-colors"
         >
