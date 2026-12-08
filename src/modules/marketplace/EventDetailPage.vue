@@ -115,7 +115,7 @@ const isSoldOut = computed(() => {
 })
 const maxQty = computed(() => {
   if (isSoldOut.value) return minQty.value
-  const limit = Number(activeTicket.value?.max_per_order || 5)
+  const limit = Math.min(5, Number(activeTicket.value?.max_per_order || 5))
   return Math.max(minQty.value, Math.min(limit, remainingQuota.value))
 })
 

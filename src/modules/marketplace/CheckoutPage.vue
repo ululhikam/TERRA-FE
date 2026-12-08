@@ -235,7 +235,7 @@ const isSoldOut = computed(
 )
 
 const maxQty = computed(() => {
-  const limit = Number(ticketType.value?.max_per_order || 5)
+  const limit = Math.min(5, Number(ticketType.value?.max_per_order || 5))
   if (remainingQuota.value <= 0) return minQty.value
   return Math.max(minQty.value, Math.min(limit, remainingQuota.value))
 })
@@ -270,7 +270,13 @@ const errorMsg = ref('')
 watch(
   quantity,
   (qty) => {
-    const targetLen = Math.max(1, Math.min(20, Number(qty) || 1))
+    const num = Number(qty) || 1
+    if (num > maxQty.value) {
+      quantity.value = maxQty.value
+    } else if (num < minQty.value) {
+      quantity.value = minQty.value
+    }
+    const targetLen = Math.max(1, Math.min(maxQty.value, num))
     while (ticketAttendees.value.length < targetLen) {
       ticketAttendees.value.push(createBlankAttendee(ticketAttendees.value.length === 0 ? authStore.user : null))
     }
