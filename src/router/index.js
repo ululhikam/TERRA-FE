@@ -141,6 +141,8 @@ const routes = [
     children: [
       { path: '', name: 'dashboard-overview', component: () => import('@/modules/organizations/DashboardOverviewPage.vue') },
       { path: 'organizations', name: 'dashboard-organizations', component: () => import('@/modules/organizations/OrganizationsPage.vue') },
+      { path: 'organizations/create', name: 'dashboard-organization-create', component: () => import('@/modules/organizations/OrganizationProfilePage.vue') },
+      { path: 'organizations/:orgId', name: 'dashboard-organization-profile', component: () => import('@/modules/organizations/OrganizationProfilePage.vue') },
       { path: 'billing', name: 'dashboard-billing', component: () => import('@/modules/organizations/BillingHistoryPage.vue') },
       { path: 'notifications', name: 'dashboard-notifications', component: () => import('@/modules/notifications/NotificationsPage.vue') },
       { path: 'events', name: 'dashboard-events', component: () => import('@/modules/events/MyEventsPage.vue') },
