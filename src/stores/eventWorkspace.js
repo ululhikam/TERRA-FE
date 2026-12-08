@@ -6,6 +6,7 @@ import { MODULE_CATALOG } from '@/constants/modules'
 export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   const organizations = ref([])
   const marketplaceOrganizers = ref([])
+  const marketplaceEvents = ref([])
   const events = ref([])
   const categories = ref([])
   const myTickets = ref([])
@@ -102,31 +103,38 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   async function fetchMarketplace() {
     loading.value = true
     try {
-      const [evtsRes, orgsRes, catsRes] = await Promise.all([
+      const [evtsRes, orgsRes, catsRes] = await Promise.allSettled([
         api.get('/marketplace/events', { params: { limit: 100 } }),
         api.get('/marketplace/organizers'),
         api.get('/marketplace/categories')
       ])
-      if (evtsRes?.meta?.platform_fee_percent !== undefined) {
-        ticketingAdminFeePercent.value = Number(evtsRes.meta.platform_fee_percent)
+      const evtsData = evtsRes.status === 'fulfilled' ? evtsRes.value : null
+      const orgsData = orgsRes.status === 'fulfilled' ? orgsRes.value : null
+      const catsData = catsRes.status === 'fulfilled' ? catsRes.value : null
+
+      if (evtsData?.meta?.platform_fee_percent !== undefined) {
+        ticketingAdminFeePercent.value = Number(evtsData.meta.platform_fee_percent)
       }
-      if (Array.isArray(evtsRes?.data)) {
+      if (Array.isArray(evtsData?.data)) {
+        marketplaceEvents.value = evtsData.data
         // Merge published marketplace events without wiping organizer drafts if logged in
         const drafts = events.value.filter(
-          (e) => e.publication_status !== 'Published' && !evtsRes.data.some((r) => r.id === e.id)
+          (e) => e.publication_status !== 'Published' && !evtsData.data.some((r) => r.id === e.id)
         )
-        events.value = [...evtsRes.data, ...drafts]
+        events.value = [...evtsData.data, ...drafts]
         if (!activeEventId.value && events.value.length) {
           activeEventId.value = events.value[0].id
         }
       }
-      if (Array.isArray(orgsRes?.data)) {
-        marketplaceOrganizers.value = orgsRes.data
+      if (Array.isArray(orgsData?.data)) {
+        marketplaceOrganizers.value = orgsData.data
       }
-      if (Array.isArray(catsRes?.data)) {
-        categories.value = catsRes.data
+      if (Array.isArray(catsData?.data)) {
+        categories.value = catsData.data
       }
-      apiConnected.value = true
+      if (evtsData || orgsData || catsData) {
+        apiConnected.value = true
+      }
     } finally {
       loading.value = false
     }
@@ -1508,6 +1516,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
   return {
     organizations,
     marketplaceOrganizers,
+    marketplaceEvents,
     events,
     categories,
     myTickets,

@@ -31,15 +31,18 @@ const categories = computed(() => [
   ...store.categories.map((c) => ({ key: c.name, label: c.name }))
 ])
 
-const publishedEvents = computed(() =>
-  store.events.filter((e) => e.publication_status === 'Published')
-)
+const publishedEvents = computed(() => {
+  const source = store.marketplaceEvents.length ? store.marketplaceEvents : store.events
+  return source.filter((e) => e.publication_status === 'Published')
+})
 
 const searchRecommendations = computed(() =>
   buildEventSearchRecommendations(publishedEvents.value)
 )
 
-const featuredEvent = computed(() => publishedEvents.value[0] || store.events[0])
+const featuredEvent = computed(
+  () => publishedEvents.value.find((e) => e.is_featured) || publishedEvents.value[0] || null
+)
 
 watch(
   publishedEvents,
@@ -73,7 +76,9 @@ watch(
 
 const catalogCards = computed(() => {
   const isFiltered = activeCategory.value !== 'All' || activeTab.value !== 'all'
-  let list = isFiltered ? [...publishedEvents.value] : publishedEvents.value.slice(1)
+  let list = isFiltered
+    ? [...publishedEvents.value]
+    : publishedEvents.value.filter((e) => e.id !== featuredEvent.value?.id)
   if (activeCategory.value !== 'All') {
     list = list.filter((e) => e.category === activeCategory.value)
   }
@@ -204,6 +209,9 @@ watch(
 )
 
 onMounted(() => {
+  if (!store.marketplaceEvents.length) {
+    store.fetchMarketplace().catch(() => {})
+  }
   window.addEventListener('scroll', handleWindowScroll, { passive: true })
   if (typeof IntersectionObserver !== 'undefined') {
     observer = new IntersectionObserver(
@@ -340,7 +348,7 @@ onBeforeUnmount(() => {
     <section class="relative z-10 py-14 sm:py-20">
       <div class="max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         <!-- Left-Aligned Section Title + Segmented Filter Tabs -->
-        <div class="reveal-section flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div class="reveal-section is-visible flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div class="space-y-1">
             <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-black">
               Jadwal &amp; Acara Pilihan

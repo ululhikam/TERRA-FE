@@ -196,7 +196,8 @@ async function fetchMarketplaceEvents() {
     totalPages.value = Math.max(1, Number(res?.meta?.total_pages || 1))
     totalCount.value = Number(res?.meta?.total ?? items.value.length)
   } catch {
-    items.value = store.events.filter((e) => e.publication_status === 'Published')
+    const fallbackSource = store.marketplaceEvents.length ? store.marketplaceEvents : store.events
+    items.value = fallbackSource.filter((e) => e.publication_status === 'Published')
     totalPages.value = 1
     totalCount.value = items.value.length
   } finally {
@@ -222,16 +223,18 @@ async function loadDiscoveryData() {
       api.get('/marketplace/events', { params: { page: 1, limit: 50, sort: 'upcoming' } }),
       api.get('/marketplace/featured')
     ]
-    if (!store.categories.length || !store.marketplaceOrganizers.length) {
-      jobs.push(store.fetchMarketplace())
+    if (!store.categories.length || !store.marketplaceOrganizers.length || !store.marketplaceEvents.length) {
+      jobs.push(store.fetchMarketplace().catch(() => {}))
     }
     const [poolRes, featRes] = await Promise.all(jobs)
+    const fallbackSource = store.marketplaceEvents.length ? store.marketplaceEvents : store.events
     discoveryPool.value = Array.isArray(poolRes?.data)
       ? poolRes.data
-      : store.events.filter((e) => e.publication_status === 'Published')
+      : fallbackSource.filter((e) => e.publication_status === 'Published')
     featuredList.value = Array.isArray(featRes?.data) ? featRes.data : []
   } catch {
-    discoveryPool.value = store.events.filter((e) => e.publication_status === 'Published')
+    const fallbackSource = store.marketplaceEvents.length ? store.marketplaceEvents : store.events
+    discoveryPool.value = fallbackSource.filter((e) => e.publication_status === 'Published')
     featuredList.value = discoveryPool.value.filter((e) => e.is_featured)
   } finally {
     discoveryLoading.value = false
