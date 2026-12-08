@@ -674,20 +674,15 @@ const screenPosters = computed(() => {
 })
 
 const concertEvents = computed(() => {
-  const matched = allDiscoveryEvents.value.filter((e) =>
-    /musik|konser|seni|desain|festival|demafest/i.test(`${e.category || ''} ${e.title || ''}`)
-  )
-  return (matched.length ? matched : allDiscoveryEvents.value).slice(0, 4)
+  return allDiscoveryEvents.value
+    .filter((e) => /musik|konser/i.test(e.category || ''))
+    .slice(0, 4)
 })
 
-const funEvents = computed(() => {
-  const matched = allDiscoveryEvents.value.filter((e) =>
-    /atraksi|hiburan|wisata|game|expo|komunitas|workshop|teknologi/i.test(
-      `${e.category || ''} ${e.title || ''}`
-    )
-  )
-  if (matched.length >= 2) return matched.slice(0, 4)
-  return allDiscoveryEvents.value.slice(0, 4)
+const workshopEvents = computed(() => {
+  return allDiscoveryEvents.value
+    .filter((e) => /workshop|seminar|edukasi/i.test(e.category || ''))
+    .slice(0, 4)
 })
 </script>
 
@@ -1531,18 +1526,18 @@ const funEvents = computed(() => {
           </div>
         </section>
 
-        <!-- SECTION 7: SIAP SERU-SERUAN? -->
-        <section v-if="funEvents.length" class="space-y-4">
+        <!-- SECTION 7: WORKSHOP & SEMINAR -->
+        <section v-if="workshopEvents.length" class="space-y-4">
           <div class="flex items-center justify-between gap-3">
             <h2 class="flex items-center gap-2.5 text-base sm:text-lg font-black text-black">
               <span class="flex h-7 w-7 items-center justify-center rounded-lg border border-black bg-[#72a5e4] text-black shadow-[2px_2px_0_#000]">
-                <Zap class="h-4 w-4" />
+                <Presentation class="h-4 w-4" />
               </span>
-              <span>Siap Seru-seruan?</span>
+              <span>Workshop &amp; Seminar</span>
             </h2>
             <button
               type="button"
-              @click="applyQuickFilter({ resetFirst: true, showAll: true })"
+              @click="applyQuickFilter({ resetFirst: true, category: 'Workshop & Edukasi' })"
               class="inline-flex items-center gap-1 text-xs font-bold text-black hover:text-[#3b77c2] cursor-pointer"
             >
               <span>Lihat Semua</span>
@@ -1552,8 +1547,8 @@ const funEvents = computed(() => {
 
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             <ExploreEventCard
-              v-for="evt in funEvents"
-              :key="`fun-${evt.id}`"
+              v-for="evt in workshopEvents"
+              :key="`workshop-${evt.id}`"
               :event="evt"
             />
           </div>
