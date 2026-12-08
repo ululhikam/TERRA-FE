@@ -537,6 +537,18 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     return null
   }
 
+  async function updateEventCheckoutForm(eventId, checkoutFormConfig) {
+    const res = await api.patch(`/events/${eventId}/checkout-form`, checkoutFormConfig)
+    if (res?.data) {
+      upsertListItem(events, res.data)
+      if (marketplaceEvents.value.some((e) => e.id === res.data.id)) {
+        upsertListItem(marketplaceEvents, res.data)
+      }
+      return res.data
+    }
+    return null
+  }
+
   async function deleteEvent(eventId) {
     await api.delete(`/events/${eventId}`)
     events.value = events.value.filter((e) => e.id !== eventId)
@@ -1575,6 +1587,7 @@ export const useEventWorkspaceStore = defineStore('eventWorkspace', () => {
     createEvent,
     duplicateEvent,
     updateEventProfile,
+    updateEventCheckoutForm,
     deleteEvent,
     submitEventReview,
     submitEventForReview,

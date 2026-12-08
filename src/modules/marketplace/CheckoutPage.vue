@@ -6,6 +6,10 @@ import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
+import {
+  normalizeCheckoutFormConfig,
+  normalizePhoneForUniqueness
+} from '@/utils/checkoutForm'
 import { downloadTicketQrPng, generateTicketQrPayload } from '@/utils/qrCode'
 import {
   openMidtransSnap,
@@ -35,6 +39,10 @@ const INACTIVE_ORDER_PAYMENT_STATUSES = ['Cancelled', 'Expired', 'Denied', 'Refu
 
 const event = computed(() =>
   store.events.find((e) => e.slug === route.params.eventSlug || e.id === route.params.eventSlug) || null
+)
+
+const checkoutFormConfig = computed(() =>
+  normalizeCheckoutFormConfig(event.value?.checkout_form_config)
 )
 
 const existingPendingOrderForEvent = computed(() => {
@@ -248,7 +256,8 @@ function createBlankAttendee(prefillUser = null) {
     email: prefillUser?.email || '',
     phone: prefillUser?.phone || '',
     institution: '',
-    member_id: ''
+    member_id: '',
+    custom_answers: {}
   }
 }
 
@@ -283,18 +292,6 @@ watch(
   },
   { immediate: true }
 )
-
-function copyFirstAttendeeTo(index) {
-  const first = ticketAttendees.value[0]
-  if (!first || index <= 0 || !ticketAttendees.value[index]) return
-  ticketAttendees.value[index] = {
-    full_name: first.full_name,
-    email: first.email,
-    phone: first.phone,
-    institution: first.institution,
-    member_id: first.member_id
-  }
-}
 
 const schema = z.object({
   full_name: z.string().min(2, 'Nama peserta minimal 2 karakter'),
@@ -377,25 +374,101 @@ async function confirmOrder() {
     return
   }
 
+  const cfg = checkoutFormConfig.value
   const cleanedAttendees = []
+  const seenEmails = new Map()
+  const seenPhones = new Map()
+  const seenMemberIds = new Map()
+
   for (let i = 0; i < ticketAttendees.value.length; i++) {
     const entry = ticketAttendees.value[i]
+    const ticketNum = i + 1
     const parsed = schema.safeParse({
       full_name: String(entry.full_name || '').trim(),
       email: String(entry.email || '').trim(),
       phone: String(entry.phone || '').trim()
     })
     if (!parsed.success) {
-      errorMsg.value = `Tiket #${i + 1}: ${parsed.error.issues[0].message}`
+      errorMsg.value = `Tiket #${ticketNum}: ${parsed.error.issues[0].message}`
       return
     }
+
+    const emailKey = parsed.data.email.toLowerCase()
+    const phoneKey = normalizePhoneForUniqueness(parsed.data.phone)
+    const institutionVal = String(entry.institution || '').trim()
+    const memberIdVal = String(entry.member_id || '').trim()
+    const memberIdKey = memberIdVal.toLowerCase()
+
+    if (ticketAttendees.value.length > 1) {
+      if (seenEmails.has(emailKey)) {
+        errorMsg.value = `Tiket #${ticketNum}: Email tidak boleh sama dengan Tiket #${seenEmails.get(emailKey)}.`
+        return
+      }
+      seenEmails.set(emailKey, ticketNum)
+
+      if (phoneKey) {
+        if (seenPhones.has(phoneKey)) {
+          errorMsg.value = `Tiket #${ticketNum}: Nomor WhatsApp / Telepon tidak boleh sama dengan Tiket #${seenPhones.get(phoneKey)}.`
+          return
+        }
+        seenPhones.set(phoneKey, ticketNum)
+      }
+
+      if (memberIdKey) {
+        if (seenMemberIds.has(memberIdKey)) {
+          errorMsg.value = `Tiket #${ticketNum}: ${cfg.member_id_label} tidak boleh sama dengan Tiket #${seenMemberIds.get(memberIdKey)}.`
+          return
+        }
+        seenMemberIds.set(memberIdKey, ticketNum)
+      }
+    }
+
     const registration_data = {}
-    if (String(entry.institution || '').trim()) {
-      registration_data.institution = String(entry.institution).trim()
+    if (cfg.institution_mode !== 'hidden') {
+      if (cfg.institution_mode === 'required' && !institutionVal) {
+        errorMsg.value = `Tiket #${ticketNum}: ${cfg.institution_label} wajib diisi.`
+        return
+      }
+      if (institutionVal) {
+        registration_data.institution = institutionVal
+      }
     }
-    if (String(entry.member_id || '').trim()) {
-      registration_data.member_id = String(entry.member_id).trim()
+
+    if (cfg.member_id_mode !== 'hidden') {
+      if (cfg.member_id_mode === 'required' && !memberIdVal) {
+        errorMsg.value = `Tiket #${ticketNum}: ${cfg.member_id_label} wajib diisi.`
+        return
+      }
+      if (memberIdVal) {
+        registration_data.member_id = memberIdVal
+      }
     }
+
+    const customAnswers = entry.custom_answers || {}
+    for (const field of cfg.custom_fields || []) {
+      const val = customAnswers[field.key]
+      if (field.type === 'checkbox') {
+        if (field.required && val !== true) {
+          errorMsg.value = `Tiket #${ticketNum}: ${field.label} wajib dicentang.`
+          return
+        }
+        registration_data[field.key] = Boolean(val)
+      } else {
+        const strVal = val === undefined || val === null ? '' : String(val).trim()
+        if (field.required && !strVal) {
+          errorMsg.value = `Tiket #${ticketNum}: ${field.label} wajib diisi.`
+          return
+        }
+        if (strVal) {
+          if (field.type === 'number' && !Number.isFinite(Number(strVal))) {
+            errorMsg.value = `Tiket #${ticketNum}: ${field.label} harus berupa angka.`
+            return
+          }
+          registration_data[field.key] = field.type === 'number' ? Number(strVal) : strVal
+        }
+      }
+    }
+
     cleanedAttendees.push({
       ...parsed.data,
       ...(Object.keys(registration_data).length ? { registration_data } : {})
@@ -1037,19 +1110,17 @@ onBeforeUnmount(() => {
                 :key="`att-${idx}`"
                 class="rounded-xl border border-black bg-white p-4 space-y-3"
               >
-                <div class="flex items-center justify-between gap-2 pb-2 border-b border-black/10">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-black/10">
                   <span class="text-xs font-black uppercase tracking-wider text-black">
                     Data Peserta Tiket #{{ idx + 1 }}
                     <span v-if="idx === 0" class="font-semibold normal-case text-slate-500">(Pemesan Utama)</span>
                   </span>
-                  <button
-                    v-if="idx > 0"
-                    type="button"
-                    @click="copyFirstAttendeeTo(idx)"
-                    class="rounded-full border border-black bg-[#fafaf9] px-2.5 py-0.5 text-[10px] font-bold text-black hover:bg-[#72a5e4] transition-colors cursor-pointer"
+                  <span
+                    v-if="ticketAttendees.length > 1"
+                    class="rounded-full border border-black/20 bg-[#fafaf9] px-2.5 py-0.5 text-[10px] font-semibold text-slate-600"
                   >
-                    Samakan dengan Tiket #1
-                  </button>
+                    Identitas wajib unik per tiket
+                  </span>
                 </div>
 
                 <div class="space-y-1.5">
@@ -1088,24 +1159,97 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div class="space-y-1.5">
-                    <label class="font-bold text-black block">Instansi / Fakultas (Opsional)</label>
+                <div
+                  v-if="checkoutFormConfig.institution_mode !== 'hidden' || checkoutFormConfig.member_id_mode !== 'hidden'"
+                  class="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                >
+                  <div v-if="checkoutFormConfig.institution_mode !== 'hidden'" class="space-y-1.5">
+                    <label class="font-bold text-black block">
+                      {{ checkoutFormConfig.institution_label }}
+                      <span v-if="checkoutFormConfig.institution_mode === 'required'" class="text-rose-600">*</span>
+                      <span v-else class="font-normal text-slate-500">(Opsional)</span>
+                    </label>
                     <input
                       v-model="att.institution"
                       type="text"
-                      placeholder="Contoh: Fakultas Teknik / Umum"
+                      :required="checkoutFormConfig.institution_mode === 'required'"
+                      placeholder="Contoh: Universitas / Fakultas / Umum"
                       class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
                     />
                   </div>
-                  <div class="space-y-1.5">
-                    <label class="font-bold text-black block">NIM / ID Anggota (Opsional)</label>
+                  <div v-if="checkoutFormConfig.member_id_mode !== 'hidden'" class="space-y-1.5">
+                    <label class="font-bold text-black block">
+                      {{ checkoutFormConfig.member_id_label }}
+                      <span v-if="checkoutFormConfig.member_id_mode === 'required'" class="text-rose-600">*</span>
+                      <span v-else class="font-normal text-slate-500">(Opsional)</span>
+                    </label>
                     <input
                       v-model="att.member_id"
                       type="text"
+                      :required="checkoutFormConfig.member_id_mode === 'required'"
                       placeholder="Contoh: 2023004001"
                       class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
                     />
+                  </div>
+                </div>
+
+                <!-- Dynamic Custom Fields Configured by EO -->
+                <div
+                  v-if="checkoutFormConfig.custom_fields?.length"
+                  class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1"
+                >
+                  <div
+                    v-for="field in checkoutFormConfig.custom_fields"
+                    :key="`cf-${idx}-${field.key}`"
+                    class="space-y-1.5"
+                    :class="field.type === 'checkbox' ? 'sm:col-span-2' : ''"
+                  >
+                    <template v-if="field.type === 'checkbox'">
+                      <label class="flex items-start gap-2.5 rounded-lg border border-black/30 bg-[#fafaf9] p-3 cursor-pointer">
+                        <input
+                          v-model="att.custom_answers[field.key]"
+                          type="checkbox"
+                          :required="field.required"
+                          class="mt-0.5 accent-black"
+                        />
+                        <span class="font-semibold text-black leading-snug">
+                          {{ field.label }}
+                          <span v-if="field.required" class="text-rose-600">*</span>
+                          <span v-else class="font-normal text-slate-500">(Opsional)</span>
+                        </span>
+                      </label>
+                    </template>
+
+                    <template v-else-if="field.type === 'select'">
+                      <label class="font-bold text-black block">
+                        {{ field.label }}
+                        <span v-if="field.required" class="text-rose-600">*</span>
+                        <span v-else class="font-normal text-slate-500">(Opsional)</span>
+                      </label>
+                      <select
+                        v-model="att.custom_answers[field.key]"
+                        :required="field.required"
+                        class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
+                      >
+                        <option value="">-- Pilih {{ field.label }} --</option>
+                        <option v-for="opt in field.options" :key="opt" :value="opt">{{ opt }}</option>
+                      </select>
+                    </template>
+
+                    <template v-else>
+                      <label class="font-bold text-black block">
+                        {{ field.label }}
+                        <span v-if="field.required" class="text-rose-600">*</span>
+                        <span v-else class="font-normal text-slate-500">(Opsional)</span>
+                      </label>
+                      <input
+                        v-model="att.custom_answers[field.key]"
+                        :type="field.type === 'number' ? 'number' : 'text'"
+                        :required="field.required"
+                        :placeholder="field.placeholder || `Isi ${field.label}`"
+                        class="w-full rounded-lg border border-black bg-white p-3 text-xs sm:text-sm text-black focus:outline-hidden"
+                      />
+                    </template>
                   </div>
                 </div>
               </div>

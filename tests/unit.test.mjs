@@ -375,6 +375,12 @@ describe('Lineup category resolver & dynamic search recommendations', () => {
   })
 })
 
+import {
+  normalizeCheckoutFormConfig,
+  normalizePhoneForUniqueness,
+  createCustomFieldKey
+} from '../src/utils/checkoutForm.js'
+
 describe('Orientation-aware event media helpers', () => {
   it('prefers banner_url for horizontal cards and poster_url for vertical cards with fallback & deduplication', () => {
     const fullEvent = {
@@ -422,5 +428,30 @@ describe('Orientation-aware event media helpers', () => {
     assert.deepEqual(getEventMediaCandidates(null, 'horizontal'), [])
     assert.equal(resolveEventMedia({}, 'horizontal', 'https://cdn.example.com/fallback.jpg'), 'https://cdn.example.com/fallback.jpg')
     assert.equal(resolveEventMedia(null, 'vertical'), '')
+  })
+})
+
+describe('Checkout form configuration & attendee uniqueness helpers', () => {
+  it('normalizes checkout form config, phone numbers, and generates unique custom field keys', () => {
+    const def = normalizeCheckoutFormConfig(null)
+    assert.equal(def.institution_mode, 'optional')
+    assert.equal(def.member_id_mode, 'optional')
+    assert.deepEqual(def.custom_fields, [])
+
+    const custom = normalizeCheckoutFormConfig({
+      institution_mode: 'required',
+      member_id_mode: 'hidden',
+      custom_fields: [
+        { id: 'f1', key: 'prodi', label: 'Program Studi', type: 'select', required: true, options: ['IF', 'SI'] },
+        { id: 'f2', key: 'prodi', label: 'Duplikat Key', type: 'text', required: false }
+      ]
+    })
+    assert.equal(custom.institution_mode, 'required')
+    assert.equal(custom.member_id_mode, 'hidden')
+    assert.equal(custom.custom_fields.length, 1)
+
+    assert.equal(normalizePhoneForUniqueness('+62 812-3456-7890'), '081234567890')
+    assert.equal(normalizePhoneForUniqueness('0812 3456 7890'), '081234567890')
+    assert.equal(createCustomFieldKey('Ukuran Kaos', ['ukuran_kaos']), 'ukuran_kaos_2')
   })
 })

@@ -1,11 +1,16 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import { useConfirmStore } from '@/stores/confirm'
 import { formatRupiah as formatCurrency } from '@/utils/formatters'
-import { Power, X, Pencil, Trash2, ExternalLink, Globe } from 'lucide-vue-next'
+import {
+  normalizeCheckoutFormConfig,
+  createCustomFieldKey,
+  CHECKOUT_FORM_PRESETS
+} from '@/utils/checkoutForm'
+import { Power, X, Pencil, Trash2, ExternalLink, Globe, Plus, ClipboardList, Check } from 'lucide-vue-next'
 
 const route = useRoute()
 const store = useEventWorkspaceStore()
@@ -131,6 +136,93 @@ function getRevenue(tkt) {
   const cost = Number(tkt.price) || 0
   if (cost === 0) return 'Gratis'
   return formatCurrency(sold * cost)
+}
+
+// ---------------- CHECKOUT FORM CONFIGURATOR ----------------
+const checkoutForm = ref(normalizeCheckoutFormConfig(null))
+const savingCheckoutForm = ref(false)
+const newFieldLabel = ref('')
+const newFieldType = ref('text')
+const newFieldRequired = ref(false)
+const newFieldPlaceholder = ref('')
+const newFieldOptionsText = ref('')
+
+watch(
+  () => [event.value?.id, event.value?.checkout_form_config],
+  ([, cfg]) => {
+    checkoutForm.value = normalizeCheckoutFormConfig(cfg)
+  },
+  { immediate: true, deep: true }
+)
+
+function applyCheckoutPreset(presetKey) {
+  const preset = CHECKOUT_FORM_PRESETS[presetKey]
+  if (!preset) return
+  checkoutForm.value = {
+    ...checkoutForm.value,
+    institution_mode: preset.config.institution_mode,
+    institution_label: preset.config.institution_label,
+    member_id_mode: preset.config.member_id_mode,
+    member_id_label: preset.config.member_id_label
+  }
+  toast.info(`${preset.label} diterapkan. Klik "Simpan Form Checkout" untuk menyimpan.`)
+}
+
+function addCustomField() {
+  const label = newFieldLabel.value.trim()
+  if (!label) {
+    toast.error('Nama/label field tambahan wajib diisi.')
+    return
+  }
+  if (checkoutForm.value.custom_fields.length >= 15) {
+    toast.error('Maksimal 15 field tambahan per event.')
+    return
+  }
+  const options =
+    newFieldType.value === 'select'
+      ? newFieldOptionsText.value
+          .split(/[,\n]/)
+          .map((o) => o.trim())
+          .filter(Boolean)
+      : []
+  if (newFieldType.value === 'select' && options.length < 2) {
+    toast.error('Field dropdown minimal memiliki 2 pilihan (pisahkan dengan koma atau baris baru).')
+    return
+  }
+  const existingKeys = checkoutForm.value.custom_fields.map((f) => f.key)
+  const key = createCustomFieldKey(label, existingKeys)
+  checkoutForm.value.custom_fields.push({
+    id: key,
+    key,
+    label,
+    type: newFieldType.value,
+    required: Boolean(newFieldRequired.value),
+    placeholder: newFieldPlaceholder.value.trim(),
+    options
+  })
+  newFieldLabel.value = ''
+  newFieldType.value = 'text'
+  newFieldRequired.value = false
+  newFieldPlaceholder.value = ''
+  newFieldOptionsText.value = ''
+}
+
+function removeCustomField(index) {
+  checkoutForm.value.custom_fields.splice(index, 1)
+}
+
+async function saveCheckoutFormConfig() {
+  if (!event.value || savingCheckoutForm.value) return
+  savingCheckoutForm.value = true
+  try {
+    const payload = normalizeCheckoutFormConfig(checkoutForm.value)
+    await store.updateEventCheckoutForm(event.value.id, payload)
+    toast.success('Pengaturan form checkout peserta berhasil disimpan.')
+  } catch (err) {
+    toast.error(err?.message || 'Gagal menyimpan pengaturan form checkout.')
+  } finally {
+    savingCheckoutForm.value = false
+  }
 }
 </script>
 
@@ -275,6 +367,291 @@ function getRevenue(tkt) {
         </div>
       </div>
     </div>
+
+    <!-- Pengaturan Form Checkout Peserta (EO Configurator) -->
+    <section class="rounded-2xl border-2 border-black bg-white p-5 sm:p-6 space-y-5 shadow-[4px_4px_0_#000]">
+      <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-black/15 pb-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <ClipboardList class="h-4 w-4 text-black" />
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              FORM CHECKOUT PESERTA
+            </span>
+          </div>
+          <h2 class="text-xl font-bold text-black font-editorial">
+            Pengaturan Identitas &amp; Field Tambahan
+          </h2>
+          <p class="text-xs text-slate-600 max-w-2xl">
+            Sesuaikan data yang wajib diisi peserta saat membeli tiket (misalnya wajib NIM &amp; Asal Institusi untuk Workshop/Seminar, atau tetap opsional untuk Konser). Nama Lengkap, Email, dan No. WhatsApp selalu wajib &amp; unik per tiket.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          :disabled="savingCheckoutForm"
+          @click="saveCheckoutFormConfig"
+          class="inline-flex items-center justify-center gap-1.5 rounded-full border border-black bg-[#72a5e4] px-5 py-2.5 text-xs font-bold text-black hover:bg-[#5c93d9] transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+        >
+          <Check class="h-3.5 w-3.5" />
+          <span>{{ savingCheckoutForm ? 'Menyimpan...' : 'Simpan Form Checkout' }}</span>
+        </button>
+      </div>
+
+      <!-- Quick Presets -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="font-bold text-slate-600 mr-1">Preset Cepat:</span>
+        <button
+          type="button"
+          @click="applyCheckoutPreset('workshop_seminar')"
+          class="rounded-full border border-black bg-[#fafaf9] px-3.5 py-1.5 font-semibold text-black hover:bg-[#72a5e4] transition-colors cursor-pointer"
+        >
+          Workshop &amp; Seminar (NIM &amp; Institusi Wajib)
+        </button>
+        <button
+          type="button"
+          @click="applyCheckoutPreset('concert')"
+          class="rounded-full border border-black bg-[#fafaf9] px-3.5 py-1.5 font-semibold text-black hover:bg-[#72a5e4] transition-colors cursor-pointer"
+        >
+          Konser &amp; Hiburan (NIM &amp; Institusi Opsional)
+        </button>
+      </div>
+
+      <!-- Built-in Configurable Fields -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="rounded-xl border border-black bg-[#fafaf9] p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-black">Asal Institusi / Fakultas</span>
+            <span
+              class="rounded-full border border-black px-2.5 py-0.5 text-[10px] font-bold uppercase"
+              :class="
+                checkoutForm.institution_mode === 'required'
+                  ? 'bg-black text-white'
+                  : checkoutForm.institution_mode === 'hidden'
+                    ? 'bg-slate-200 text-slate-600'
+                    : 'bg-white text-black'
+              "
+            >
+              {{
+                checkoutForm.institution_mode === 'required'
+                  ? 'Wajib'
+                  : checkoutForm.institution_mode === 'hidden'
+                    ? 'Disembunyikan'
+                    : 'Opsional'
+              }}
+            </span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button
+              v-for="opt in [
+                { key: 'required', label: 'Wajib' },
+                { key: 'optional', label: 'Opsional' },
+                { key: 'hidden', label: 'Sembunyikan' }
+              ]"
+              :key="`inst-${opt.key}`"
+              type="button"
+              @click="checkoutForm.institution_mode = opt.key"
+              class="rounded-lg border border-black py-1.5 font-bold transition-colors cursor-pointer"
+              :class="
+                checkoutForm.institution_mode === opt.key
+                  ? 'bg-[#72a5e4] text-black'
+                  : 'bg-white text-slate-600 hover:bg-slate-100'
+              "
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] font-semibold text-slate-600 block">Label di Form Checkout</label>
+            <input
+              v-model="checkoutForm.institution_label"
+              type="text"
+              placeholder="Asal Institusi / Fakultas"
+              class="w-full rounded-lg border border-black bg-white px-3 py-2 text-xs text-black focus:outline-hidden"
+            />
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-black bg-[#fafaf9] p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-black">NIM / ID Anggota</span>
+            <span
+              class="rounded-full border border-black px-2.5 py-0.5 text-[10px] font-bold uppercase"
+              :class="
+                checkoutForm.member_id_mode === 'required'
+                  ? 'bg-black text-white'
+                  : checkoutForm.member_id_mode === 'hidden'
+                    ? 'bg-slate-200 text-slate-600'
+                    : 'bg-white text-black'
+              "
+            >
+              {{
+                checkoutForm.member_id_mode === 'required'
+                  ? 'Wajib'
+                  : checkoutForm.member_id_mode === 'hidden'
+                    ? 'Disembunyikan'
+                    : 'Opsional'
+              }}
+            </span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button
+              v-for="opt in [
+                { key: 'required', label: 'Wajib' },
+                { key: 'optional', label: 'Opsional' },
+                { key: 'hidden', label: 'Sembunyikan' }
+              ]"
+              :key="`nim-${opt.key}`"
+              type="button"
+              @click="checkoutForm.member_id_mode = opt.key"
+              class="rounded-lg border border-black py-1.5 font-bold transition-colors cursor-pointer"
+              :class="
+                checkoutForm.member_id_mode === opt.key
+                  ? 'bg-[#72a5e4] text-black'
+                  : 'bg-white text-slate-600 hover:bg-slate-100'
+              "
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] font-semibold text-slate-600 block">Label di Form Checkout</label>
+            <input
+              v-model="checkoutForm.member_id_label"
+              type="text"
+              placeholder="NIM / ID Anggota"
+              class="w-full rounded-lg border border-black bg-white px-3 py-2 text-xs text-black focus:outline-hidden"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Custom Fields Builder -->
+      <div class="space-y-3 pt-2 border-t border-black/15 text-xs">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-black">Field Tambahan Custom ({{ checkoutForm.custom_fields.length }}/15)</h3>
+          <span class="text-[11px] text-slate-500">Contoh: Program Studi, Ukuran Kaos, Username Instagram</span>
+        </div>
+
+        <div v-if="checkoutForm.custom_fields.length" class="space-y-2">
+          <div
+            v-for="(field, idx) in checkoutForm.custom_fields"
+            :key="field.id"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black bg-[#fafaf9] px-3.5 py-2.5"
+          >
+            <div class="space-y-0.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-bold text-black">{{ field.label }}</span>
+                <span class="rounded-full border border-black/30 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-700">
+                  {{
+                    field.type === 'text'
+                      ? 'Teks'
+                      : field.type === 'select'
+                        ? 'Dropdown'
+                        : field.type === 'number'
+                          ? 'Angka'
+                          : 'Checkbox'
+                  }}
+                </span>
+                <span
+                  class="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                  :class="field.required ? 'bg-black text-white' : 'bg-slate-200 text-slate-700'"
+                >
+                  {{ field.required ? 'Wajib' : 'Opsional' }}
+                </span>
+              </div>
+              <p v-if="field.type === 'select' && field.options?.length" class="text-[11px] text-slate-600">
+                Pilihan: {{ field.options.join(', ') }}
+              </p>
+              <p v-else-if="field.placeholder" class="text-[11px] text-slate-500">
+                Placeholder: {{ field.placeholder }}
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                @click="field.required = !field.required"
+                class="rounded-full border border-black bg-white px-2.5 py-1 text-[10px] font-bold text-black hover:bg-[#72a5e4] cursor-pointer"
+              >
+                {{ field.required ? 'Jadikan Opsional' : 'Jadikan Wajib' }}
+              </button>
+              <button
+                type="button"
+                @click="removeCustomField(idx)"
+                class="p-1.5 rounded-full border border-black text-red-600 hover:bg-red-50 cursor-pointer"
+                title="Hapus Field"
+              >
+                <Trash2 class="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Add New Custom Field Form -->
+        <div class="rounded-xl border border-dashed border-black/50 bg-[#fafaf9] p-4 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="space-y-1">
+              <label class="font-bold text-black block">Nama Field</label>
+              <input
+                v-model="newFieldLabel"
+                type="text"
+                placeholder="Contoh: Program Studi"
+                class="w-full rounded-lg border border-black bg-white px-3 py-2 text-xs text-black focus:outline-hidden"
+              />
+            </div>
+            <div class="space-y-1">
+              <label class="font-bold text-black block">Tipe Input</label>
+              <select
+                v-model="newFieldType"
+                class="w-full rounded-lg border border-black bg-white px-3 py-2 text-xs text-black focus:outline-hidden"
+              >
+                <option value="text">Teks Singkat</option>
+                <option value="select">Dropdown Pilihan</option>
+                <option value="number">Angka</option>
+                <option value="checkbox">Checkbox / Persetujuan</option>
+              </select>
+            </div>
+            <div class="space-y-1">
+              <label class="font-bold text-black block">Status</label>
+              <label class="flex items-center gap-2 rounded-lg border border-black bg-white px-3 py-2 cursor-pointer">
+                <input v-model="newFieldRequired" type="checkbox" class="accent-black" />
+                <span class="font-semibold text-black">Wajib diisi peserta</span>
+              </label>
+            </div>
+          </div>
+
+          <div v-if="newFieldType === 'select'" class="space-y-1">
+            <label class="font-bold text-black block">Pilihan Dropdown (pisahkan dengan koma)</label>
+            <input
+              v-model="newFieldOptionsText"
+              type="text"
+              placeholder="Contoh: S, M, L, XL, XXL"
+              class="w-full rounded-lg border border-black bg-white px-3 py-2 text-xs text-black focus:outline-hidden"
+            />
+          </div>
+          <div v-else-if="newFieldType !== 'checkbox'" class="space-y-1">
+            <label class="font-bold text-black block">Placeholder (Opsional)</label>
+            <input
+              v-model="newFieldPlaceholder"
+              type="text"
+              placeholder="Contoh: Masukkan nama prodi Anda"
+              class="w-full rounded-lg border border-black bg-white px-3 py-2 text-xs text-black focus:outline-hidden"
+            />
+          </div>
+
+          <div class="flex justify-end">
+            <button
+              type="button"
+              @click="addCustomField"
+              class="inline-flex items-center gap-1.5 rounded-full border border-black bg-black px-4 py-1.5 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+            >
+              <Plus class="h-3.5 w-3.5" />
+              <span>Tambah Field</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- Modal Buat / Edit Tiket -->
     <div

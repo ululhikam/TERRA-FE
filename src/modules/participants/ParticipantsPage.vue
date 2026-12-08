@@ -54,6 +54,18 @@ function getMemberId(p) {
   return String(p?.registration_data?.member_id || p?.member_id || '').trim()
 }
 
+const customCheckoutFields = computed(() =>
+  Array.isArray(event.value?.checkout_form_config?.custom_fields)
+    ? event.value.checkout_form_config.custom_fields
+    : []
+)
+
+function getCustomFieldValue(p, field) {
+  const val = p?.registration_data?.[field.key]
+  if (field.type === 'checkbox') return val === true ? 'Ya' : 'Tidak'
+  return val !== undefined && val !== null && String(val).trim() !== '' ? String(val) : ''
+}
+
 const participantsList = computed(() => {
   let list = store.participants.filter((p) => !p.event_id || p.event_id === eventId.value)
 
@@ -210,6 +222,7 @@ function exportCSV() {
     'No. WhatsApp',
     'Asal Institusi',
     'NIM / ID Anggota',
+    ...customCheckoutFields.value.map((f) => f.label || f.key),
     'Tipe Tiket',
     'Kode Tiket',
     'Status Order',
@@ -223,6 +236,7 @@ function exportCSV() {
     formatCsvPhone(p.phone),
     getInstitution(p) || '-',
     getMemberId(p) || '-',
+    ...customCheckoutFields.value.map((f) => getCustomFieldValue(p, f) || '-'),
     p.ticket_type || '-',
     p.ticket_code || '-',
     p.registration_status || 'Confirmed',
@@ -329,6 +343,16 @@ function exportCSV() {
               <td class="py-4 px-6 max-w-[220px]">
                 <p class="font-semibold text-slate-800 break-words">{{ getInstitution(p) || '-' }}</p>
                 <p v-if="getMemberId(p)" class="text-[11px] font-mono text-slate-500">ID: {{ getMemberId(p) }}</p>
+                <div v-if="customCheckoutFields.length" class="mt-1 space-y-0.5">
+                  <p
+                    v-for="field in customCheckoutFields"
+                    :key="`cf-col-${p.id}-${field.key}`"
+                    v-show="getCustomFieldValue(p, field)"
+                    class="text-[10px] text-slate-600 break-words"
+                  >
+                    <span class="font-semibold">{{ field.label }}:</span> {{ getCustomFieldValue(p, field) }}
+                  </p>
+                </div>
               </td>
               <td class="py-4 px-6 text-slate-800 font-medium">{{ p.ticket_type }}</td>
               <td class="py-4 px-6 font-mono font-bold text-slate-700">{{ p.ticket_code }}</td>
