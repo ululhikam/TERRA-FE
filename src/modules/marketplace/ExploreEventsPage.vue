@@ -39,7 +39,6 @@ import {
   QrCode,
   ArrowRight,
   ArrowUpRight,
-  ArrowLeft,
   Info,
   Share2,
   Layers
@@ -400,6 +399,49 @@ function prevSlide() {
 function goToSlide(idx) {
   activeSlide.value = idx
   startHeroTimer()
+}
+
+const heroTouchStartX = ref(0)
+const heroTouchStartY = ref(0)
+const heroJustSwiped = ref(false)
+
+function onHeroTouchStart(e) {
+  const touch = e.touches?.[0]
+  if (!touch) return
+  heroTouchStartX.value = touch.clientX
+  heroTouchStartY.value = touch.clientY
+  heroJustSwiped.value = false
+  heroPaused.value = true
+}
+
+function onHeroTouchEnd(e) {
+  const touch = e.changedTouches?.[0]
+  heroPaused.value = false
+  if (!touch || heroSlides.value.length <= 1) return
+  const dx = touch.clientX - heroTouchStartX.value
+  const dy = touch.clientY - heroTouchStartY.value
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+    heroJustSwiped.value = true
+    if (dx < 0) {
+      nextSlide()
+    } else {
+      prevSlide()
+    }
+    setTimeout(() => {
+      heroJustSwiped.value = false
+    }, 250)
+  }
+}
+
+function onHeroTouchCancel() {
+  heroPaused.value = false
+}
+
+function onHeroCardClick(e) {
+  if (heroJustSwiped.value) {
+    e.preventDefault()
+    e.stopPropagation()
+  }
 }
 
 // Autoplay: advances every 5s, paused while hovering; manual navigation resets the timer.
@@ -834,8 +876,12 @@ const funEvents = computed(() => {
         <template v-if="heroSlides.length">
           <!-- 3D coverflow stage -->
           <div
-            class="relative mx-auto w-full h-[235px] sm:h-[345px] lg:h-[430px] xl:h-[470px] [--card-w:calc(100vw-20px)] sm:[--card-w:calc(100vw-48px)] lg:[--card-w:min(94vw,1480px)] [--spread:85vw] sm:[--spread:72vw] lg:[--spread:68vw]"
+            class="relative mx-auto w-full h-[235px] sm:h-[345px] lg:h-[430px] xl:h-[470px] [--card-w:calc(100vw-20px)] sm:[--card-w:calc(100vw-48px)] lg:[--card-w:min(94vw,1480px)] [--spread:85vw] sm:[--spread:72vw] lg:[--spread:68vw] touch-pan-y select-none"
             style="perspective: 1400px;"
+            @touchstart.passive="onHeroTouchStart"
+            @touchend.passive="onHeroTouchEnd"
+            @touchcancel.passive="onHeroTouchCancel"
+            @click.capture="onHeroCardClick"
           >
             <!-- Cards (Full Image Only) -->
             <div
@@ -873,26 +919,6 @@ const funEvents = computed(() => {
                 />
               </button>
             </div>
-
-            <!-- Navigation arrows -->
-            <template v-if="heroSlides.length > 1">
-              <button
-                type="button"
-                @click="prevSlide"
-                aria-label="Slide sebelumnya"
-                class="absolute left-4 sm:left-8 top-1/2 -translate-y-1/2 z-40 flex h-9 w-10 sm:h-11 sm:w-12 items-center justify-center rounded-full border-[1.5px] border-black bg-white/90 text-black shadow-[2px_2px_0_#000] hover:bg-[#72a5e4] transition-all cursor-pointer"
-              >
-                <ArrowLeft class="h-4 w-4 sm:h-5 sm:w-5" />
-              </button>
-              <button
-                type="button"
-                @click="nextSlide"
-                aria-label="Slide berikutnya"
-                class="absolute right-4 sm:right-8 top-1/2 -translate-y-1/2 z-40 flex h-9 w-10 sm:h-11 sm:w-12 items-center justify-center rounded-full border-[1.5px] border-black bg-white/90 text-black shadow-[2px_2px_0_#000] hover:bg-[#72a5e4] transition-all cursor-pointer"
-              >
-                <ArrowRight class="h-4 w-4 sm:h-5 sm:w-5" />
-              </button>
-            </template>
           </div>
 
           <!-- Dots -->
