@@ -14,7 +14,8 @@ import {
   resolveLineupMeta,
   buildEventSearchRecommendations,
   getEventMediaCandidates,
-  resolveEventMedia
+  resolveEventMedia,
+  sortMarketplaceEvents
 } from '../src/utils/formatters.js'
 import { useToastStore } from '../src/stores/toast.js'
 import { useConfirmStore } from '../src/stores/confirm.js'
@@ -462,5 +463,23 @@ describe('Client error tracker noise filtering', () => {
     assert.equal(shouldIgnoreClientError({ message: 'Request aborted', error_code: 'NETWORK_ERROR' }), true)
     assert.equal(shouldIgnoreClientError({ message: 'ResizeObserver loop limit exceeded', error_code: 'VUE_RUNTIME_ERROR' }), true)
     assert.equal(shouldIgnoreClientError({ message: 'Cannot read properties of undefined', error_code: 'VUE_RUNTIME_ERROR' }), false)
+  })
+})
+
+describe('Marketplace event sorting', () => {
+  it('places past events behind upcoming events and sorts upcoming by most participants first', () => {
+    const now = new Date('2026-12-13T00:00:00Z')
+    const sorted = sortMarketplaceEvents(
+      [
+        { id: 'past-popular', start_at: '2026-12-05T09:00:00Z', end_at: '2026-12-05T12:00:00Z', ticket_types: [{ sold_quantity: 500 }] },
+        { id: 'up-low', start_at: '2026-12-14T09:00:00Z', end_at: '2026-12-14T12:00:00Z', ticket_types: [{ sold_quantity: 10 }] },
+        { id: 'up-high', start_at: '2026-12-20T09:00:00Z', end_at: '2026-12-20T12:00:00Z', ticket_types: [{ sold_quantity: 120 }] }
+      ],
+      now
+    )
+    assert.deepEqual(
+      sorted.map((e) => e.id),
+      ['up-high', 'up-low', 'past-popular']
+    )
   })
 })

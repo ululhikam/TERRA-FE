@@ -215,3 +215,32 @@ export function getEventMediaCandidates(event, orientation = 'horizontal') {
 export function resolveEventMedia(event, orientation = 'horizontal', fallback = '') {
   return getEventMediaCandidates(event, orientation)[0] || fallback
 }
+
+export function sortMarketplaceEvents(list = [], now = new Date()) {
+  const nowMs = now instanceof Date ? now.getTime() : Date.now()
+  const getTime = (raw) => {
+    if (!raw) return null
+    const t = new Date(raw).getTime()
+    return Number.isNaN(t) ? null : t
+  }
+  const isPast = (evt) => {
+    const endMs = getTime(evt?.end_at || evt?.end_date) ?? getTime(evt?.start_at || evt?.start_date)
+    return endMs !== null && endMs < nowMs
+  }
+  const getSold = (evt) =>
+    (evt?.ticket_types || evt?.ticketTypes || []).reduce(
+      (sum, t) => sum + (Number(t?.sold_quantity) || 0),
+      0
+    )
+
+  return [...(list || [])].sort((a, b) => {
+    const pastA = isPast(a)
+    const pastB = isPast(b)
+    if (pastA !== pastB) return pastA ? 1 : -1
+    const soldDiff = getSold(b) - getSold(a)
+    if (soldDiff !== 0) return soldDiff
+    const startA = getTime(a?.start_at || a?.start_date) ?? Number.MAX_SAFE_INTEGER
+    const startB = getTime(b?.start_at || b?.start_date) ?? Number.MAX_SAFE_INTEGER
+    return pastA ? startB - startA : startA - startB
+  })
+}

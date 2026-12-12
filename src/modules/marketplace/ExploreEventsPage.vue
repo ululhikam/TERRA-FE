@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import api from '@/services/api'
-import { formatDate, formatCurrency } from '@/utils/formatters'
+import { formatDate, formatCurrency, sortMarketplaceEvents } from '@/utils/formatters'
 import { updatePageSeo, buildBreadcrumbJsonLd } from '@/utils/seo'
 import ExploreEventCard from './components/ExploreEventCard.vue'
 import {
@@ -327,11 +327,11 @@ const heroPaused = ref(false)
 let heroInterval = null
 
 const allDiscoveryEvents = computed(() =>
-  discoveryPool.value.length ? discoveryPool.value : items.value
+  sortMarketplaceEvents(discoveryPool.value.length ? discoveryPool.value : items.value)
 )
 
 const heroSlides = computed(() => {
-  const merged = [...featuredList.value, ...allDiscoveryEvents.value]
+  const merged = sortMarketplaceEvents([...featuredList.value, ...allDiscoveryEvents.value])
   const seen = new Set()
   const unique = []
   for (const evt of merged) {
@@ -528,12 +528,7 @@ watch(heroSlides, (slides) => {
 const recommendedEvents = computed(() => allDiscoveryEvents.value.slice(0, 4))
 
 const trendingEvents = computed(() => {
-  const sorted = [...allDiscoveryEvents.value].sort((a, b) => {
-    const diff = getSoldCount(b) - getSoldCount(a)
-    if (diff !== 0) return diff
-    return Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured))
-  })
-  return sorted.slice(0, 3)
+  return sortMarketplaceEvents(allDiscoveryEvents.value).slice(0, 3)
 })
 
 // ---------------- EVENT2GO SCHEDULE WIDGET ----------------
@@ -581,6 +576,8 @@ const scheduleFilteredBuckets = computed(() => {
     const upcomingA = endA ? endA >= todayStart : false
     const upcomingB = endB ? endB >= todayStart : false
     if (upcomingA !== upcomingB) return upcomingA ? -1 : 1
+    const soldDiff = getSoldCount(b) - getSoldCount(a)
+    if (soldDiff !== 0) return soldDiff
     const da = parseEventDate(a)?.getTime() || Number.MAX_SAFE_INTEGER
     const db = parseEventDate(b)?.getTime() || Number.MAX_SAFE_INTEGER
     return da - db
@@ -661,7 +658,7 @@ const terraCategories = [
 
 // ---------------- TERRA SCREEN (3 VERTICAL POSTERS + 1 ANGLED CTA CARD) ----------------
 const screenPosters = computed(() => {
-  const merged = [...featuredList.value, ...allDiscoveryEvents.value]
+  const merged = sortMarketplaceEvents([...featuredList.value, ...allDiscoveryEvents.value])
   const seen = new Set()
   const out = []
   for (const evt of merged) {

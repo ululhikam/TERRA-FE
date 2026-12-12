@@ -2,7 +2,7 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
-import { formatDate, formatCurrency, buildEventSearchRecommendations } from '@/utils/formatters'
+import { formatDate, formatCurrency, buildEventSearchRecommendations, sortMarketplaceEvents } from '@/utils/formatters'
 import { updatePageSeo, buildCanonicalUrl } from '@/utils/seo'
 import BubbleGraffiti from '@/components/common/BubbleGraffiti.vue'
 import {
@@ -33,7 +33,7 @@ const categories = computed(() => [
 
 const publishedEvents = computed(() => {
   const source = store.marketplaceEvents.length ? store.marketplaceEvents : store.events
-  return source.filter((e) => e.publication_status === 'Published')
+  return sortMarketplaceEvents(source.filter((e) => e.publication_status === 'Published'))
 })
 
 const searchRecommendations = computed(() =>
@@ -41,7 +41,7 @@ const searchRecommendations = computed(() =>
 )
 
 const featuredEvent = computed(
-  () => publishedEvents.value.find((e) => e.is_featured) || publishedEvents.value[0] || null
+  () => publishedEvents.value[0] || null
 )
 
 watch(
