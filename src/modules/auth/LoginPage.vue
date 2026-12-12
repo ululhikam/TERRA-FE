@@ -107,9 +107,14 @@ async function handleSubmit() {
           <BubbleGraffiti />
         </div>
 
-        <div class="pt-2">
+        <div class="pt-2 flex items-center justify-between gap-2">
           <span class="text-[10px] font-bold uppercase tracking-widest text-black">
             PORTAL PESERTA
+          </span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-white px-2.5 py-0.5 text-[10px] font-bold text-black">
+            <span class="text-slate-500 font-medium">by</span>
+            <img src="/concern-logo.png" alt="Concern" class="h-3.5 w-3.5 rounded-xs object-contain" />
+            <span>Concern</span>
           </span>
         </div>
       </div>

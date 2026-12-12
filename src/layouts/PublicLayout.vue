@@ -539,9 +539,16 @@ function scrollToTop() {
               Platform terpadu untuk manajemen kepanitiaan dan marketplace tiket QR digital dengan validasi anti-duplikasi.
             </p>
 
-            <div class="inline-flex items-center gap-2 rounded-full border border-black/25 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700">
-              <span class="h-2 w-2 rounded-full bg-emerald-500 border border-black animate-pulse" />
-              <span>Sistem operasional aktif</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center gap-2 rounded-full border border-black/25 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700">
+                <span class="h-2 w-2 rounded-full bg-emerald-500 border border-black animate-pulse" />
+                <span>Sistem operasional aktif</span>
+              </div>
+              <div class="inline-flex items-center gap-1.5 rounded-full border border-black bg-white px-3 py-1 text-[11px] font-bold text-black">
+                <span class="text-slate-500 font-semibold">Built by</span>
+                <img src="/concern-logo.png" alt="Concern" class="h-4 w-4 rounded-sm object-contain" />
+                <span>Concern</span>
+              </div>
             </div>
           </div>
 
@@ -604,7 +611,15 @@ function scrollToTop() {
               <div class="h-3 w-3 bg-black" />
               <div class="h-3 w-5 bg-[#72a5e4] border border-black" />
             </div>
-            <p class="font-medium text-black">© 2026 TERRA. Seluruh hak cipta dilindungi.</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="font-medium text-black">© 2026 TERRA. Seluruh hak cipta dilindungi.</p>
+              <span class="text-slate-400">•</span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-black">
+                <span class="text-slate-500 font-normal">by</span>
+                <img src="/concern-logo.png" alt="Concern" class="h-4 w-4 rounded-sm object-contain" />
+                <span>Concern</span>
+              </span>
+            </div>
           </div>
 
           <button
