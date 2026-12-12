@@ -20,25 +20,25 @@ const activeRole = ref('customer')
 const flows = {
   customer: {
     badge: 'Alur Pembeli Tiket',
-    title: 'Dari pilih acara hingga scan QR di gerbang lokasi',
-    subtitle: 'Proses pembelian tiket resmi yang transparan dengan e-ticket QR & PDF instan.',
-    primaryCta: { label: 'Jelajahi Event Sekarang', to: '/events' },
-    secondaryCta: { label: 'Buka Tiket Saya', to: '/my-tickets' },
+    title: 'Daftar akun terlebih dahulu, pilih acara, hingga scan QR di gerbang lokasi',
+    subtitle: 'Pembeli wajib registrasi/login akun TERRA sebelum checkout agar e-ticket QR & PDF tersimpan aman di akun Anda.',
+    primaryCta: { label: 'Daftar Akun Peserta', to: '/register' },
+    secondaryCta: { label: 'Jelajahi Event', to: '/events' },
     steps: [
       {
         num: '01',
+        title: 'Daftar & Verifikasi Akun Dulu',
+        desc: 'Wajib register akun peserta terlebih dahulu (isi nama, email & verifikasi OTP, atau langsung masuk dengan Google) sebelum membeli tiket.'
+      },
+      {
+        num: '02',
         title: 'Pilih Event & Kategori Tiket',
         desc: 'Telusuri konser, seminar, workshop, atau festival kampus resmi di halaman Jelajahi Event dan pilih tier tiket yang tersedia.'
       },
       {
-        num: '02',
-        title: 'Isi Identitas Unik Per Tiket',
-        desc: 'Masukkan data pemegang tiket secara unik (Nama, Email, WhatsApp, serta NIM/Instansi sesuai ketentuan panitia).'
-      },
-      {
         num: '03',
-        title: 'Bayar Aman via Midtrans Snap',
-        desc: 'Tiket gratis langsung aktif seketika. Tiket berbayar diselesaikan via QRIS, Virtual Account, atau e-wallet melalui Midtrans.'
+        title: 'Isi Identitas Unik & Bayar',
+        desc: 'Masukkan data pemegang tiket secara unik per tiket. Tiket gratis langsung aktif; tiket berbayar dibayar aman via Midtrans Snap.'
       },
       {
         num: '04',
@@ -49,20 +49,20 @@ const flows = {
   },
   organizer: {
     badge: 'Alur Penyelenggara (EO)',
-    title: 'Satu studio modular untuk seluruh operasional kepanitiaan',
-    subtitle: 'Menggantikan spreadsheet terpisah dan form manual dengan 13 modul kerja terintegrasi.',
-    primaryCta: { label: 'Buka Organizer Studio', to: '/organizer/login' },
+    title: 'Register akun Organizer dulu, kelola operasional, hingga gate check-in',
+    subtitle: 'Penyelenggara wajib membuat akun Organizer terlebih dahulu sebelum mengelola organisasi dan 13 modul studio.',
+    primaryCta: { label: 'Daftar Organizer Baru', to: '/organizer/register' },
     secondaryCta: { label: 'Lihat Skema Harga', to: '/pricing' },
     steps: [
       {
         num: '01',
-        title: 'Buat Organisasi & Aktivasi Studio',
-        desc: 'Daftarkan organisasi penyelenggara, lengkapi profil & branding, dan aktifkan langganan TERRA Studio Rp 50.000/bulan.'
+        title: 'Register Akun Organizer Dulu',
+        desc: 'Wajib mendaftar akun Organizer terlebih dahulu (via email + OTP atau Google), lalu buat profil organisasi penyelenggara.'
       },
       {
         num: '02',
-        title: 'Atur Tiket & Form Checkout',
-        desc: 'Buat jenis tiket gratis/berbayar, sesuaikan field wajib checkout (NIM, Instansi, field custom), lalu publikasikan event ke marketplace.'
+        title: 'Aktivasi Studio & Atur Tiket',
+        desc: 'Aktifkan langganan TERRA Studio Rp 50.000/bulan, buat event & jenis tiket, atur form checkout, lalu publikasikan ke marketplace.'
       },
       {
         num: '03',
