@@ -69,10 +69,10 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <div class="min-h-[calc(100vh-14rem)] flex items-center justify-center px-4 py-10">
-    <div class="w-full max-w-5xl grid grid-cols-1 md:grid-cols-12 gap-10 items-center">
-      <!-- Left Branding Frame -->
-      <div class="md:col-span-6 relative border border-black bg-[#fafaf9] p-8 sm:p-10 flex flex-col justify-between overflow-hidden min-h-[500px]">
+  <div class="min-h-[calc(100vh-14rem)] flex items-center justify-center px-4 py-6 sm:py-10">
+    <div class="w-full max-w-5xl grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-10 items-center">
+      <!-- Left Branding Frame (Desktop only so mobile opens directly on the form) -->
+      <div class="hidden md:flex md:col-span-6 relative border border-black bg-[#fafaf9] p-8 sm:p-10 flex-col justify-between overflow-hidden min-h-[500px]">
         <div class="absolute top-0 left-0 flex flex-col">
           <div class="h-3.5 w-7 bg-black" />
           <div class="h-3.5 w-3.5 bg-black" />
