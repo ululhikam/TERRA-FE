@@ -40,7 +40,19 @@ api.interceptors.response.use(
           code: 'NETWORK_ERROR',
           message: error.message || 'Gagal terhubung ke server API.'
         }
-    if (!error?.response && !String(error?.config?.url || '').includes('/system-logs/client')) {
+    const isAbortedRequest =
+      axios.isCancel(error) ||
+      error?.code === 'ERR_CANCELED' ||
+      error?.name === 'AbortError' ||
+      /request aborted|aborted/i.test(String(error?.message || ''))
+    const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false
+
+    if (
+      !error?.response &&
+      !isAbortedRequest &&
+      !isBrowserOffline &&
+      !String(error?.config?.url || '').includes('/system-logs/client')
+    ) {
       ticketCode =
         reportClientError({
           message: payload.message,

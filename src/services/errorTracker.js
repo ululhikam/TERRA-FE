@@ -1,11 +1,23 @@
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_BASE_API_URL ||
+  import.meta.env?.VITE_API_BASE_URL ||
+  import.meta.env?.VITE_BASE_API_URL ||
   'http://localhost:3000/api/v1'
 
 const recentFingerprints = new Map()
 let sessionReportCount = 0
+let lastNetworkErrorAt = 0
 const MAX_SESSION_REPORTS = 15
+
+export function shouldIgnoreClientError({ message = '', error_code = '' } = {}) {
+  const cleanMsg = String(message || '').trim()
+  if (!cleanMsg) return true
+  if (cleanMsg.includes('ResizeObserver loop')) return true
+  if (/request aborted|aborterror|err_canceled/i.test(cleanMsg)) return true
+  if (typeof navigator !== 'undefined' && navigator.onLine === false && error_code === 'NETWORK_ERROR') {
+    return true
+  }
+  return false
+}
 
 export function generateClientTicketCode() {
   const now = new Date()
@@ -43,11 +55,18 @@ export function reportClientError({
   try {
     if (typeof window === 'undefined') return null
     const cleanMsg = String(message || 'Unhandled frontend error').trim().slice(0, 1000)
-    if (!cleanMsg || cleanMsg.includes('ResizeObserver loop')) return null
+    if (shouldIgnoreClientError({ message: cleanMsg, error_code })) return null
+
+    const now = Date.now()
+    if (error_code === 'NETWORK_ERROR') {
+      if (now - lastNetworkErrorAt < 30_000) {
+        return window.__terraLastErrorTicket?.code || null
+      }
+      lastNetworkErrorAt = now
+    }
 
     const routePath = String(path || `${window.location.pathname}${window.location.search}` || '/').slice(0, 500)
     const fp = `${error_code}|${routePath}|${cleanMsg.slice(0, 120)}`
-    const now = Date.now()
     const prevAt = recentFingerprints.get(fp)
     if (prevAt && now - prevAt < 60_000) {
       return window.__terraLastErrorTicket?.code || null

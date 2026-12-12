@@ -380,6 +380,7 @@ import {
   normalizePhoneForUniqueness,
   createCustomFieldKey
 } from '../src/utils/checkoutForm.js'
+import { shouldIgnoreClientError } from '../src/services/errorTracker.js'
 
 describe('Orientation-aware event media helpers', () => {
   it('prefers banner_url for horizontal cards and poster_url for vertical cards with fallback & deduplication', () => {
@@ -453,5 +454,13 @@ describe('Checkout form configuration & attendee uniqueness helpers', () => {
     assert.equal(normalizePhoneForUniqueness('+62 812-3456-7890'), '081234567890')
     assert.equal(normalizePhoneForUniqueness('0812 3456 7890'), '081234567890')
     assert.equal(createCustomFieldKey('Ukuran Kaos', ['ukuran_kaos']), 'ukuran_kaos_2')
+  })
+})
+
+describe('Client error tracker noise filtering', () => {
+  it('ignores aborted requests and ResizeObserver noise', () => {
+    assert.equal(shouldIgnoreClientError({ message: 'Request aborted', error_code: 'NETWORK_ERROR' }), true)
+    assert.equal(shouldIgnoreClientError({ message: 'ResizeObserver loop limit exceeded', error_code: 'VUE_RUNTIME_ERROR' }), true)
+    assert.equal(shouldIgnoreClientError({ message: 'Cannot read properties of undefined', error_code: 'VUE_RUNTIME_ERROR' }), false)
   })
 })
