@@ -1,11 +1,11 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useEventWorkspaceStore } from '@/stores/eventWorkspace'
 import { useToastStore } from '@/stores/toast'
 import TerraLogo from '@/components/common/TerraLogo.vue'
-import { ShieldCheck, Lock, User } from 'lucide-vue-next'
+import { ShieldCheck, Lock, User, AlertTriangle } from 'lucide-vue-next'
 
 const route = useRoute()
 const router = useRouter()
@@ -21,6 +21,25 @@ const errorMsg = ref('')
 
 const fullName = ref('')
 const password = ref('')
+const confirmSwitchSession = ref(false)
+
+const currentLoggedEmail = computed(() => String(authStore.user?.email || '').trim())
+const invitedEmail = computed(() => String(invite.value?.email || '').trim())
+
+const isSameLoggedInUser = computed(
+  () =>
+    authStore.isAuthenticated &&
+    Boolean(currentLoggedEmail.value) &&
+    currentLoggedEmail.value.toLowerCase() === invitedEmail.value.toLowerCase()
+)
+
+const isDifferentLoggedInUser = computed(
+  () =>
+    authStore.isAuthenticated &&
+    Boolean(currentLoggedEmail.value) &&
+    Boolean(invitedEmail.value) &&
+    currentLoggedEmail.value.toLowerCase() !== invitedEmail.value.toLowerCase()
+)
 
 onMounted(async () => {
   if (!token.value) {
@@ -32,7 +51,7 @@ onMounted(async () => {
   try {
     const data = await authStore.fetchInvite(token.value)
     invite.value = data
-    fullName.value = data.name || ''
+    fullName.value = data.name || (isSameLoggedInUser.value ? authStore.user?.full_name || '' : '')
   } catch (err) {
     errorMsg.value = err?.message || 'Undangan tidak ditemukan atau sudah kedaluwarsa.'
   } finally {
@@ -42,7 +61,12 @@ onMounted(async () => {
 
 async function handleAccept() {
   errorMsg.value = ''
-  if (password.value.length < 6) {
+  if (isDifferentLoggedInUser.value && !confirmSwitchSession.value) {
+    errorMsg.value =
+      'Centang konfirmasi pergantian sesi terlebih dahulu, atau buka tautan ini di jendela Incognito agar akun sebelumnya tidak keluar.'
+    return
+  }
+  if (!isSameLoggedInUser.value && password.value.length < 6) {
     errorMsg.value = 'Kata sandi minimal 6 karakter.'
     return
   }
@@ -51,7 +75,7 @@ async function handleAccept() {
     const result = await authStore.acceptInvite({
       token: token.value,
       full_name: fullName.value.trim(),
-      password: password.value
+      ...(isSameLoggedInUser.value ? {} : { password: password.value })
     })
     await workspaceStore.fetchOrganizerWorkspace()
     toast.success(`Bergabung sebagai panitia ${invite.value?.event_title || ''}!`)
@@ -61,6 +85,13 @@ async function handleAccept() {
   } finally {
     submitting.value = false
   }
+}
+
+function loginWithGoogleForInvite() {
+  authStore.startGoogleAuth({
+    portalRole: 'organizer',
+    redirect: route.fullPath
+  })
 }
 </script>
 
@@ -93,6 +124,29 @@ async function handleAccept() {
       </div>
 
       <template v-else>
+        <!-- Warning when another account is currently logged in on this browser -->
+        <div
+          v-if="isDifferentLoggedInUser"
+          class="rounded-2xl border-2 border-amber-500 bg-amber-50 p-4 space-y-2.5 text-xs text-amber-950"
+        >
+          <div class="flex items-start gap-2">
+            <AlertTriangle class="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+            <div class="space-y-1">
+              <p class="font-bold">Anda sedang login sebagai {{ currentLoggedEmail }}</p>
+              <p class="leading-relaxed">
+                Undangan ini ditujukan untuk <strong>{{ invitedEmail }}</strong>. Jika Anda menerima undangan di browser ini, sesi akun <strong>{{ currentLoggedEmail }}</strong> akan keluar dan digantikan oleh akun yang diundang.
+              </p>
+              <p class="text-[11px] text-amber-900">
+                Jika Anda hanya ingin membagikan tautan ke anggota tim, tutup halaman ini atau minta anggota membukanya di browser/Incognito mereka sendiri.
+              </p>
+            </div>
+          </div>
+          <label class="flex items-center gap-2 pt-1 font-semibold cursor-pointer">
+            <input v-model="confirmSwitchSession" type="checkbox" class="accent-black" />
+            <span>Saya mengerti, ganti sesi ke {{ invitedEmail }}</span>
+          </label>
+        </div>
+
         <div class="space-y-3">
           <p class="text-xs text-slate-600">
             <strong>{{ invite.inviter_name }}</strong> mengundang Anda bergabung ke tim pengelola event:
@@ -125,6 +179,13 @@ async function handleAccept() {
             {{ errorMsg }}
           </div>
 
+          <div
+            v-if="isSameLoggedInUser"
+            class="rounded-xl border border-black bg-[#72a5e4]/20 p-3 text-xs text-black font-medium"
+          >
+            Anda sudah masuk sebagai <strong>{{ currentLoggedEmail }}</strong>. Klik tombol di bawah untuk langsung mengaktifkan akses ke event ini.
+          </div>
+
           <div class="space-y-1">
             <label class="block text-xs font-bold text-black">Nama Lengkap Anda</label>
             <div class="relative">
@@ -139,8 +200,8 @@ async function handleAccept() {
             </div>
           </div>
 
-          <div class="space-y-1">
-            <label class="block text-xs font-bold text-black">Buat Kata Sandi Akun</label>
+          <div v-if="!isSameLoggedInUser" class="space-y-1">
+            <label class="block text-xs font-bold text-black">Buat / Masukkan Kata Sandi Akun</label>
             <div class="relative">
               <Lock class="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
               <input
@@ -157,9 +218,18 @@ async function handleAccept() {
           <button
             type="submit"
             :disabled="submitting"
-            class="w-full rounded-full border border-black bg-black py-3 text-xs sm:text-sm font-bold text-white hover:bg-slate-800 transition-colors disabled:opacity-50"
+            class="w-full rounded-full border border-black bg-black py-3 text-xs sm:text-sm font-bold text-white hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
           >
-            {{ submitting ? 'Memproses...' : 'Terima Undangan & Masuk Studio' }}
+            {{ submitting ? 'Memproses...' : 'Terima Undangan & Masuk ke Event' }}
+          </button>
+
+          <button
+            v-if="!isSameLoggedInUser"
+            type="button"
+            @click="loginWithGoogleForInvite"
+            class="w-full rounded-full border border-black bg-white py-2.5 text-xs font-bold text-black hover:bg-slate-100 transition-colors cursor-pointer"
+          >
+            Atau Masuk dengan Google ({{ invite.email }})
           </button>
         </form>
       </template>

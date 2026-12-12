@@ -222,11 +222,9 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function acceptInvite({ token, full_name, password }) {
-    const res = await api.post('/auth/accept-invite', {
-      token,
-      full_name,
-      password
-    })
+    const body = { token, full_name }
+    if (password) body.password = password
+    const res = await api.post('/auth/accept-invite', body)
     const payload = res?.data
     if (!payload?.user || !payload?.access_token) {
       throw new Error('Gagal memproses penerimaan undangan.')
@@ -247,6 +245,16 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('terra_access_token')
     localStorage.removeItem('terra_demo_token')
     useEventWorkspaceStore().resetWorkspace()
+  }
+
+  if (typeof window !== 'undefined' && !window.__terraAuthStorageBound) {
+    window.__terraAuthStorageBound = true
+    window.addEventListener('storage', (event) => {
+      if (event.key === 'terra_user' || event.key === 'terra_access_token') {
+        user.value = readStoredUser()
+        accessToken.value = localStorage.getItem('terra_access_token') || ''
+      }
+    })
   }
 
   return {
