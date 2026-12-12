@@ -857,11 +857,11 @@ const workshopEvents = computed(() => {
       @mouseenter="heroPaused = true"
       @mouseleave="heroPaused = false"
     >
-      <!-- Soft cobalt atmosphere -->
-      <div class="absolute inset-0 bg-gradient-to-b from-[#9dbde6] via-[#86abdb] to-[#7aa2d6]" />
+      <!-- Matte black hero atmosphere -->
+      <div class="absolute inset-0 bg-gradient-to-b from-black via-neutral-950 to-neutral-900" />
       <div
         class="pointer-events-none absolute inset-0"
-        style="background: radial-gradient(ellipse at 50% 45%, rgba(255, 255, 255, 0.35), transparent 62%);"
+        style="background: radial-gradient(ellipse at 50% 45%, rgba(255, 255, 255, 0.08), transparent 62%);"
       />
 
       <div class="relative z-10 w-full px-0 pt-4 sm:pt-6 pb-5">
@@ -887,7 +887,7 @@ const workshopEvents = computed(() => {
                 v-if="idx === activeSlide"
                 :to="`/events/${slide.slug || slide.id}`"
                 :aria-label="slide.title"
-                class="group/card relative block h-[210px] sm:h-[310px] lg:h-[390px] xl:h-[430px] w-full overflow-hidden rounded-[20px] border-2 border-black bg-black shadow-[5px_5px_0_#000]"
+                class="group/card relative block h-[210px] sm:h-[310px] lg:h-[390px] xl:h-[430px] w-full overflow-hidden rounded-[20px] border-2 border-white/25 bg-black shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
               >
                 <img
                   :src="slide.banner_url || slide.poster_url || FALLBACK_POSTER"
@@ -902,7 +902,7 @@ const workshopEvents = computed(() => {
                 type="button"
                 :aria-label="`Lihat ${slide.title}`"
                 @click="goToSlide(idx)"
-                class="relative block h-[210px] sm:h-[310px] lg:h-[390px] xl:h-[430px] w-full overflow-hidden rounded-[20px] border-2 border-black/70 bg-black cursor-pointer"
+                class="relative block h-[210px] sm:h-[310px] lg:h-[390px] xl:h-[430px] w-full overflow-hidden rounded-[20px] border-2 border-white/15 bg-black cursor-pointer"
               >
                 <img
                   :src="slide.banner_url || slide.poster_url || FALLBACK_POSTER"
@@ -922,14 +922,14 @@ const workshopEvents = computed(() => {
               :aria-label="`Pilih slide ${idx + 1}`"
               @click="goToSlide(idx)"
               class="h-1.5 rounded-full transition-all cursor-pointer"
-              :class="idx === activeSlide ? 'w-6 bg-black' : 'w-1.5 bg-black/30 hover:bg-black/60'"
+              :class="idx === activeSlide ? 'w-6 bg-white' : 'w-1.5 bg-white/35 hover:bg-white/65'"
             />
           </div>
         </template>
 
         <!-- Loading skeleton -->
         <div v-else class="relative mx-auto flex h-[235px] sm:h-[345px] lg:h-[430px] xl:h-[470px] items-center justify-center">
-          <div class="h-[210px] sm:h-[310px] lg:h-[390px] xl:h-[430px] w-[calc(100vw-20px)] sm:w-[calc(100vw-48px)] lg:w-[min(94vw,1480px)] animate-pulse rounded-[20px] border-2 border-black/20 bg-white/30" />
+          <div class="h-[210px] sm:h-[310px] lg:h-[390px] xl:h-[430px] w-[calc(100vw-20px)] sm:w-[calc(100vw-48px)] lg:w-[min(94vw,1480px)] animate-pulse rounded-[20px] border-2 border-white/15 bg-white/10" />
         </div>
       </div>
     </section>

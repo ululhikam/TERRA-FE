@@ -103,17 +103,17 @@ function scrollToTop() {
       />
     </div>
 
-    <!-- Top Navbar: Solid architectural 64px sticky bar aligned to max-w-[1080px] -->
+    <!-- Top Navbar: Solid architectural 64px full-width sticky bar with centered nav -->
     <header class="sticky top-0 z-50 h-16 border-b border-black bg-[#fafaf9]">
       <div class="h-full">
-        <div class="mx-auto flex h-full max-w-[1080px] items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div class="relative flex h-full w-full items-center justify-between px-4 sm:px-6 lg:px-10">
           <!-- Left Brand Logo: TERRA -->
           <RouterLink to="/" class="flex items-center shrink-0 z-10">
             <TerraLogo size="md" />
           </RouterLink>
 
           <!-- Center Navigation Links -->
-          <nav class="hidden md:flex items-center gap-1 lg:gap-2">
+          <nav class="hidden md:flex items-center gap-1 lg:gap-2 md:absolute md:left-1/2 md:-translate-x-1/2">
             <RouterLink
               to="/events"
               class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors"
