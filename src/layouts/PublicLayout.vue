@@ -121,18 +121,20 @@ function scrollToTop() {
             >
               Jelajahi Event
             </RouterLink>
-            <a
-              href="/#how-it-works"
-              class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-black hover:bg-black/5 transition-colors"
+            <RouterLink
+              to="/cara-kerja"
+              class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors"
+              :class="route.path === '/cara-kerja' ? 'bg-black text-white' : 'text-slate-700 hover:text-black hover:bg-black/5'"
             >
               Cara Kerja
-            </a>
-            <a
-              href="/#about"
-              class="rounded-full px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-black hover:bg-black/5 transition-colors"
+            </RouterLink>
+            <RouterLink
+              to="/tentang"
+              class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors"
+              :class="route.path === '/tentang' ? 'bg-black text-white' : 'text-slate-700 hover:text-black hover:bg-black/5'"
             >
               Tentang
-            </a>
+            </RouterLink>
             <RouterLink
               to="/pricing"
               class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors"
@@ -291,22 +293,24 @@ function scrollToTop() {
                   <Tag class="h-4 w-4 shrink-0 text-[#72a5e4]" />
                   <span>Paket Pricing</span>
                 </RouterLink>
-                <a
-                  href="/#about"
+                <RouterLink
+                  to="/tentang"
                   @click="mobileOpen = false"
-                  class="luxury-pill flex items-center gap-2 rounded-2xl border border-black bg-white px-3.5 py-3 text-xs font-bold text-black"
+                  class="luxury-pill flex items-center gap-2 rounded-2xl border border-black px-3.5 py-3 text-xs font-bold"
+                  :class="route.path === '/tentang' ? 'bg-black text-white' : 'bg-white text-black'"
                 >
                   <Home class="h-4 w-4 shrink-0 text-[#72a5e4]" />
-                  <span>About TERRA</span>
-                </a>
-                <a
-                  href="/#how-it-works"
+                  <span>Tentang</span>
+                </RouterLink>
+                <RouterLink
+                  to="/cara-kerja"
                   @click="mobileOpen = false"
-                  class="luxury-pill flex items-center gap-2 rounded-2xl border border-black bg-white px-3.5 py-3 text-xs font-bold text-black"
+                  class="luxury-pill flex items-center gap-2 rounded-2xl border border-black px-3.5 py-3 text-xs font-bold"
+                  :class="route.path === '/cara-kerja' ? 'bg-black text-white' : 'bg-white text-black'"
                 >
                   <ArrowUpRight class="h-4 w-4 shrink-0 text-[#72a5e4]" />
                   <span>Cara Kerja</span>
-                </a>
+                </RouterLink>
               </div>
 
               <!-- Account Actions -->
@@ -594,10 +598,10 @@ function scrollToTop() {
               <h4 class="text-xs font-bold text-black">Platform</h4>
               <ul class="space-y-2 text-xs text-slate-600">
                 <li>
-                  <a href="/#about" class="hover:text-black hover:underline">Tentang TERRA</a>
+                  <RouterLink to="/tentang" class="hover:text-black hover:underline">Tentang TERRA &amp; Concern</RouterLink>
                 </li>
                 <li>
-                  <a href="/#how-it-works" class="hover:text-black hover:underline">Cara Kerja</a>
+                  <RouterLink to="/cara-kerja" class="hover:text-black hover:underline">Cara Kerja</RouterLink>
                 </li>
               </ul>
             </div>

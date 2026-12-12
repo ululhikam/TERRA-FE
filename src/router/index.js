@@ -61,6 +61,30 @@ const routes = [
         }
       },
       {
+        path: 'cara-kerja',
+        name: 'how-it-works',
+        component: () => import('@/modules/marketplace/HowItWorksPage.vue'),
+        meta: {
+          seo: {
+            title: 'Cara Kerja TERRA — Alur Tiket QR & Studio Kepanitiaan',
+            description:
+              'Pelajari cara kerja platform TERRA untuk pembeli tiket dan Event Organizer.'
+          }
+        }
+      },
+      {
+        path: 'tentang',
+        name: 'about',
+        component: () => import('@/modules/marketplace/AboutPage.vue'),
+        meta: {
+          seo: {
+            title: 'Tentang TERRA & Concern — Platform Event & Ticketing Resmi',
+            description:
+              'Kenali TERRA dan Concern — tim pengembang di balik platform ticketing QR instan dan studio manajemen kepanitiaan.'
+          }
+        }
+      },
+      {
         path: 'organizers/:slug',
         name: 'organizer-profile',
         component: () => import('@/modules/marketplace/OrganizerProfilePage.vue'),
