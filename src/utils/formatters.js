@@ -1,25 +1,41 @@
+export function parseEventDateAssumingWib(dateStr) {
+  if (!dateStr) return null
+  if (dateStr instanceof Date) {
+    return Number.isNaN(dateStr.getTime()) ? null : dateStr
+  }
+  const raw = String(dateStr).trim()
+  if (!raw) return null
+  const hasExplicitTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)
+  const isNaiveDateTime = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(raw)
+  const normalized = !hasExplicitTz && isNaiveDateTime
+    ? `${raw.replace(' ', 'T')}+07:00`
+    : raw
+  const date = new Date(normalized)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
 export function formatDate(dateStr, options = {}) {
-  if (!dateStr) return '-'
-  const date = new Date(dateStr)
-  if (Number.isNaN(date.getTime())) return '-'
+  const date = parseEventDateAssumingWib(dateStr)
+  if (!date) return '-'
   return new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'Asia/Jakarta',
     ...options
   }).format(date)
 }
 
 export function formatDateTime(dateStr) {
-  if (!dateStr) return '-'
-  const date = new Date(dateStr)
-  if (Number.isNaN(date.getTime())) return '-'
+  const date = parseEventDateAssumingWib(dateStr)
+  if (!date) return '-'
   return new Intl.DateTimeFormat('id-ID', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta'
   }).format(date)
 }
 
@@ -219,9 +235,8 @@ export function resolveEventMedia(event, orientation = 'horizontal', fallback = 
 export function sortMarketplaceEvents(list = [], now = new Date()) {
   const nowMs = now instanceof Date ? now.getTime() : Date.now()
   const getTime = (raw) => {
-    if (!raw) return null
-    const t = new Date(raw).getTime()
-    return Number.isNaN(t) ? null : t
+    const d = parseEventDateAssumingWib(raw)
+    return d ? d.getTime() : null
   }
   const isPast = (evt) => {
     const endMs = getTime(evt?.end_at || evt?.end_date) ?? getTime(evt?.start_at || evt?.start_date)

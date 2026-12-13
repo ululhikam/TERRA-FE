@@ -483,3 +483,11 @@ describe('Marketplace event sorting', () => {
     )
   })
 })
+
+describe('Event naive datetime WIB normalization', () => {
+  it('formats naive datetime strings as Asia/Jakarta WIB without +7h server shift', () => {
+    const formatted = formatDateTime('2026-12-15T07:30')
+    assert.ok(formatted.includes('07.30') || formatted.includes('07:30'), `Expected 07:30 in "${formatted}"`)
+    assert.ok(!formatted.includes('14.30') && !formatted.includes('14:30'))
+  })
+})
